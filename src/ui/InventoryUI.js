@@ -1,7 +1,13 @@
 import { ITEMS, isStackableInInventory, isStackableInContainer, renderItemSvg } from '../data/items.js';
 import { addItem } from '../systems/InventorySystem.js';
 
-const DEPOSITABLE_IDS = new Set(['wood', 'stone', 'timber', 'stone_block']);
+const TOOL_IDS = new Set(['pickaxe', 'hatchet', 'fishing_rod', 'stone_pickaxe', 'stone_hatchet']);
+
+function isDepositableResource(itemId) {
+  const def = ITEMS[itemId];
+  if (!def || TOOL_IDS.has(itemId) || itemId === 'chest') return false;
+  return Boolean(def.category) || Boolean(def.stackBox);
+}
 
 export class InventoryUI {
   constructor(state, onStartPlaceChest, onPickUpChest, onNotify) {
@@ -60,18 +66,30 @@ export class InventoryUI {
     if (!this.activeContainerObj) return;
     const box = this.activeContainerObj.container;
     let moved = 0;
+    let skippedFull = 0;
 
     for (let i = 0; i < this.state.inventory.length; i++) {
       const slot = this.state.inventory[i];
-      if (slot && DEPOSITABLE_IDS.has(slot.id)) {
+      if (slot && isDepositableResource(slot.id)) {
         if (addItem(box, slot.id, slot.count, true)) {
           this.state.inventory[i] = null;
           moved += slot.count;
+        } else {
+          skippedFull++;
         }
       }
     }
+
     this.render();
-    this.onNotify(moved > 0 ? `Stored ${moved} materials` : 'No materials to deposit');
+    if (moved > 0 && skippedFull > 0) {
+      this.onNotify(`Stored ${moved} materials (Chest is full!)`);
+    } else if (moved > 0) {
+      this.onNotify(`Stored ${moved} materials`);
+    } else if (skippedFull > 0) {
+      this.onNotify('Chest is full! Craft & place another Chest');
+    } else {
+      this.onNotify('No materials to deposit');
+    }
   }
 
   render() {
@@ -113,6 +131,16 @@ export class InventoryUI {
         div.title = ITEMS[slotData.id].name;
         div.innerHTML = renderItemSvg(slotData.id) +
           (slotData.count > 1 ? `<span class="slot-count">${slotData.count}</span>` : '');
+        div.addEventListener('mouseenter', () => {
+          if (!this.selected && !this.state.arrange.active) {
+            this.selectedLabelEl.textContent = ITEMS[slotData.id].name;
+          }
+        });
+        div.addEventListener('mouseleave', () => {
+          if (!this.selected && !this.state.arrange.active) {
+            this.selectedLabelEl.textContent = '';
+          }
+        });
       }
       div.addEventListener('click', () => this.handleSlotClick(containerName, idx));
       el.appendChild(div);
@@ -159,7 +187,6 @@ export class InventoryUI {
       return;
     }
 
-    // Nothing stacks in Backpack
     if (dstContainer === 'inv' && srcContainer === 'box') {
       if (!isStackableInInventory(srcSlot.id) && srcSlot.count > 1) {
         if (!dstSlot) {
