@@ -68,6 +68,20 @@ export function findClosestInteractable(state) {
         }
       }
     }
+
+    // Fish Ponds (distance to nearest shoreline edge)
+    for (const pond of state.world.ponds) {
+      const nx = Math.max(pond.x, Math.min(p.x, pond.x + pond.w));
+      const ny = Math.max(pond.y, Math.min(p.y, pond.y + pond.h));
+      candidates.push({
+        type: 'pond',
+        ref: pond,
+        label: 'Fish (E)',
+        x: nx,
+        y: ny,
+        range: 1.15
+      });
+    }
   }
 
   let closest = null;

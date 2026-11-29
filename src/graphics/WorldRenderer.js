@@ -71,9 +71,11 @@ export function renderPlainScene(ctx, state, camera, viewW, viewH, time) {
   ctx.fillStyle = '#3b6d35';
   ctx.fillRect(topLeft.x, bottomRight.y, boardW, 4);
 
-  state.world.ponds.forEach((pond, idx) => drawPond(ctx, pond, idx, state.fish, camera, viewW, viewH, time));
-
   const targetRef = state.highlightedTarget?.ref;
+  state.world.ponds.forEach((pond, idx) =>
+    drawPond(ctx, pond, idx, targetRef === pond, state.fish, camera, viewW, viewH, time)
+  );
+
   const drawList = [];
 
   for (const s of state.world.stones) {
@@ -145,10 +147,19 @@ function drawRegenBar(ctx, x, y, regenTimer) {
   ctx.restore();
 }
 
-function drawPond(ctx, pond, pondIdx, fishList, camera, viewW, viewH, time) {
+function drawPond(ctx, pond, pondIdx, isHighlighted, fishList, camera, viewW, viewH, time) {
   const tl = camera.worldToScreen(pond.x, pond.y, 0, viewW, viewH);
   const pw = pond.w * CONFIG.TILE_W;
   const ph = pond.h * CONFIG.TILE_H;
+
+  if (isHighlighted) {
+    const pulse = 0.55 + Math.sin(time * 5) * 0.2;
+    ctx.strokeStyle = `rgba(125, 249, 255, ${pulse})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(tl.x, tl.y, pw, ph, 24);
+    ctx.stroke();
+  }
 
   ctx.fillStyle = '#a89670';
   ctx.beginPath();
