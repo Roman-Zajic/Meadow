@@ -4,19 +4,32 @@ import { createDefaultInventory, hasItem } from './InventorySystem.js';
 import { createInitialSkills } from './SkillsSystem.js';
 import { createDefaultTentObjects } from '../world/WorldState.js';
 
-function sanitizeGrid(grid) {
-  return grid.map((slot) => {
-    if (!slot) return null;
+function normalizeGrid(rawGrid) {
+  const result = new Array(16).fill(null);
+  if (!rawGrid) return result;
+
+  for (let i = 0; i < 16; i++) {
+    const slot = rawGrid[i];
+    if (!slot || !slot.id) continue;
     let id = slot.id;
     if (id === 'crate') id = 'chest';
     else if (id === 'wood') id = 'wood_pine';
     else if (id === 'stone') id = 'stone_rough';
-    return ITEMS[id] ? { ...slot, id } : null;
-  });
+    else if (id === 'timber') id = 'timber_pine';
+    else if (id === 'stone_block') id = 'block_rough';
+    if (ITEMS[id]) {
+      result[i] = { id, count: Number(slot.count) || 1 };
+    }
+  }
+  return result;
 }
 
-export function saveGame(state) {
-  const payload = {
+function getStorageKey(accountKey) {
+  return accountKey ? `${CONFIG.SAVE_KEY}_${accountKey}` : CONFIG.SAVE_KEY;
+}
+
+export function buildSavePayload(state) {
+  return {
     location: state.location,
     playerX: Number(state.player.x.toFixed(3)),
     playerY: Number(state.player.y.toFixed(3)),
@@ -32,14 +45,17 @@ export function saveGame(state) {
     inventory: state.inventory,
     savedAt: Date.now()
   };
+}
 
-  localStorage.setItem(CONFIG.SAVE_KEY, JSON.stringify(payload));
+export function saveGame(state) {
+  const payload = buildSavePayload(state);
+  localStorage.setItem(getStorageKey(state.account?.key), JSON.stringify(payload));
   return payload;
 }
 
-export function loadSavedGame() {
+export function loadSavedGame(accountKey) {
   try {
-    const raw = localStorage.getItem(CONFIG.SAVE_KEY);
+    const raw = localStorage.getItem(getStorageKey(accountKey));
     if (!raw) return null;
     const data = JSON.parse(raw);
     return typeof data.playerX === 'number' ? data : null;
@@ -70,19 +86,22 @@ export function applySaveToState(state, data) {
     ? data.tentObjects : createDefaultTentObjects();
   state.tentObjects = objs.map((o) => {
     const type = o.type === 'crate' ? 'chest' : o.type;
-    return Array.isArray(o.container)
-      ? { ...o, type, container: sanitizeGrid(o.container) }
-      : { ...o, type };
+    if (type === 'chest' || o.container) {
+      return { ...o, type, container: normalizeGrid(o.container) };
+    }
+    return { ...o, type };
   });
 
   state.roundEndsAt = data.roundEndsAt ?? (Date.now() + CONFIG.ROUND_MS);
-  state.world = data.world || null;
+  const hasNewWorldFormat = data.world &&
+    Array.isArray(data.world.stones?.[0]?.rocks) &&
+    Array.isArray(data.world.ponds?.[0]?.spots);
+  state.world = hasNewWorldFormat ? data.world : null;
 
-  const inv = Array.isArray(data.inventory) && data.inventory.length === 16
-    ? data.inventory : createDefaultInventory();
-  state.inventory = sanitizeGrid(inv);
+  state.inventory = data.inventory
+    ? normalizeGrid(data.inventory)
+    : createDefaultInventory();
 
-  // Grant starter Fishing Rod if migrating from an older save
   const hasRodAnywhere = hasItem(state.inventory, 'fishing_rod') ||
     state.tentObjects.some((o) => Array.isArray(o.container) && hasItem(o.container, 'fishing_rod'));
   if (!hasRodAnywhere) {

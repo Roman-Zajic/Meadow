@@ -9,10 +9,7 @@ export function createDefaultInventory() {
 }
 
 export function createDefaultChest() {
-  const chest = new Array(16).fill(null);
-  chest[0] = { id: 'blanket', count: 1 };
-  chest[1] = { id: 'flask', count: 1 };
-  return chest;
+  return new Array(16).fill(null);
 }
 
 export function hasItem(grid, itemId) {
@@ -23,9 +20,12 @@ export function countItem(grid, itemId) {
   return grid.reduce((sum, slot) => (slot && slot.id === itemId ? sum + slot.count : sum), 0);
 }
 
-export function countByCategory(grid, category) {
+export function countByCategory(grid, category, minTier = 1) {
   return grid.reduce((sum, slot) => {
-    if (slot && ITEMS[slot.id]?.category === category) return sum + slot.count;
+    const def = slot ? ITEMS[slot.id] : null;
+    if (def && def.category === category && (def.tier || 1) >= minTier) {
+      return sum + slot.count;
+    }
     return sum;
   }, 0);
 }
@@ -69,7 +69,7 @@ export function getAllResourceSources(state) {
 
 export function countIngredientAcrossSources(sources, ing) {
   if (ing.category) {
-    return sources.reduce((total, grid) => total + countByCategory(grid, ing.category), 0);
+    return sources.reduce((total, grid) => total + countByCategory(grid, ing.category, ing.minTier || 1), 0);
   }
   return sources.reduce((total, grid) => total + countItem(grid, ing.id), 0);
 }
@@ -96,8 +96,9 @@ export function consumeIngredientFromSources(sources, ing) {
     return remaining === 0;
   }
 
-  // Category consumption: take lowest quality tier first so rare ores/woods are preserved
-  for (let tier = 1; tier <= 10 && remaining > 0; tier++) {
+  // Category consumption: take lowest eligible quality tier first so rare materials are preserved
+  const startTier = ing.minTier || 1;
+  for (let tier = startTier; tier <= 10 && remaining > 0; tier++) {
     for (const grid of sources) {
       for (let i = 0; i < grid.length && remaining > 0; i++) {
         const slot = grid[i];
@@ -119,6 +120,11 @@ export function consumeFromSources(sources, itemId, amount) {
 }
 
 export function craftRecipe(state, recipe) {
+  if (recipe.reqSkill) {
+    const lvl = state.skills?.[recipe.reqSkill.id]?.level ?? 1;
+    if (lvl < recipe.reqSkill.level) return { ok: false, reason: 'skill' };
+  }
+
   const sources = getAllResourceSources(state);
   if (!canCraftFromSources(sources, recipe.ingredients)) return { ok: false, reason: 'missing' };
 

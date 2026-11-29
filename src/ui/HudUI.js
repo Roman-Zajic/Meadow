@@ -1,26 +1,31 @@
 export class HudUI {
-  constructor(onSave, onToggleArrange) {
+  constructor(onSave, onToggleArrange, onToggleInv, onToggleSkills, onToggleRank) {
     this.hudEl = document.getElementById('hud');
-    this.locText = document.getElementById('locText');
-    this.coordText = document.getElementById('coordText');
     this.timerText = document.getElementById('timerText');
     this.saveBtn = document.getElementById('saveBtn');
     this.arrangeBtn = document.getElementById('arrangeBtn');
+    this.toggleInvBtn = document.getElementById('toggleInvBtn');
+    this.toggleSkillsBtn = document.getElementById('toggleSkillsBtn');
+    this.toggleRankBtn = document.getElementById('toggleRankBtn');
 
     this.saveBtn.addEventListener('click', onSave);
     this.arrangeBtn.addEventListener('click', onToggleArrange);
+    this.toggleInvBtn.addEventListener('click', onToggleInv);
+    this.toggleSkillsBtn.addEventListener('click', onToggleSkills);
+    this.toggleRankBtn.addEventListener('click', onToggleRank);
   }
 
   show() {
     this.hudEl.classList.add('visible');
   }
 
-  update(state) {
-    this.locText.textContent = state.location === 'tent'
-      ? `Tent (${state.tentSize.w}×${state.tentSize.h})`
-      : 'Grass Plain';
-    this.coordText.textContent = `X: ${Math.floor(state.player.x)}, Y: ${Math.floor(state.player.y)}`;
+  setPanelStates({ inv, skills, rank }) {
+    this.toggleInvBtn.classList.toggle('active', inv);
+    this.toggleSkillsBtn.classList.toggle('active', skills);
+    this.toggleRankBtn.classList.toggle('active', rank);
+  }
 
+  update(state) {
     this.arrangeBtn.style.display = state.location === 'tent' ? 'flex' : 'none';
     this.arrangeBtn.classList.toggle('active', state.arrange.active);
     this.arrangeBtn.textContent = state.arrange.active ? 'Done Arranging (B)' : 'Arrange Tent (B)';

@@ -1,5 +1,6 @@
 import { ITEMS, renderItemSvg } from '../data/items.js';
 import { RECIPES } from '../data/recipes.js';
+import { SKILLS } from '../data/skills.js';
 import {
   getAllResourceSources,
   countIngredientAcrossSources,
@@ -106,7 +107,7 @@ export class CraftingUI {
           if (upgradeCraftingTable(this.state)) {
             this.render();
             this.onCrafted();
-            this.onNotify('Upgraded Crafting Table! New tools unlocked.');
+            this.onNotify(`Upgraded to ${nextTable.label}!`);
           }
         }
       )
@@ -120,6 +121,13 @@ export class CraftingUI {
       const itemDef = ITEMS[r.output];
       if (!itemDef) continue;
 
+      const hasSkill = !r.reqSkill ||
+        (this.state.skills?.[r.reqSkill.id]?.level ?? 1) >= r.reqSkill.level;
+
+      const skillReqHtml = r.reqSkill
+        ? `<span class="${hasSkill ? 'req-ok' : 'req-miss'}">${SKILLS[r.reqSkill.id].name} Lv.${r.reqSkill.level}</span> · `
+        : '';
+
       const row = document.createElement('div');
       row.className = 'recipe-row';
 
@@ -129,14 +137,14 @@ export class CraftingUI {
         ${renderItemSvg(r.output)}
         <div>
           <div class="recipe-name">${itemDef.name}</div>
-          <div class="recipe-req">${this.renderIngredientsHtml(r.ingredients, sources)}</div>
+          <div class="recipe-req">${skillReqHtml}${this.renderIngredientsHtml(r.ingredients, sources)}</div>
         </div>
       `;
 
       const btn = document.createElement('button');
       btn.className = 'craft-btn';
       btn.textContent = 'Craft';
-      btn.disabled = !canCraftFromSources(sources, r.ingredients);
+      btn.disabled = !hasSkill || !canCraftFromSources(sources, r.ingredients);
       btn.addEventListener('click', () => {
         const res = craftRecipe(this.state, r);
         if (res.ok) {

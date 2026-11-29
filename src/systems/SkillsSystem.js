@@ -25,7 +25,8 @@ export function getSkillProgress(skillData) {
 export function getUnlockedMaterials(skillId, level) {
   const skill = SKILLS[skillId];
   if (!skill) return [];
-  const list = MATERIALS_BY_CATEGORY[skill.category] || [];
+  const rawCategory = skill.categories[0];
+  const list = MATERIALS_BY_CATEGORY[rawCategory] || [];
   return list.filter((m) => m.unlockLevel <= level);
 }
 
@@ -70,8 +71,9 @@ export function grantSkillXp(state, skillId, amount) {
     skill.level += 1;
     leveledUp = true;
 
-    const unlock = unlocks.find((u) => u.level === skill.level);
-    if (unlock) unlockedItems.push(unlock.itemName);
+    for (const u of unlocks) {
+      if (u.level === skill.level) unlockedItems.push(u.itemName);
+    }
   }
 
   if (skill.level >= CONFIG.MAX_SKILL_LEVEL) {

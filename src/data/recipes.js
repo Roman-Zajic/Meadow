@@ -1,24 +1,32 @@
+import { TIMBER_TIERS, BLOCK_TIERS } from './items.js';
+
+const timberRecipes = TIMBER_TIERS.map((t) => ({
+  id: t.id,
+  output: t.id,
+  count: 1,
+  minTableLevel: t.tier,
+  reqSkill: { id: 'woodcutting', level: t.unlockLevel },
+  ingredients: [{ id: t.sourceId, count: 10 }]
+}));
+
+const blockRecipes = BLOCK_TIERS.map((b) => ({
+  id: b.id,
+  output: b.id,
+  count: 1,
+  minTableLevel: b.tier,
+  reqSkill: { id: 'mining', level: b.unlockLevel },
+  ingredients: [{ id: b.sourceId, count: 10 }]
+}));
+
 export const RECIPES = [
-  {
-    id: 'timber',
-    output: 'timber',
-    count: 1,
-    minTableLevel: 1,
-    ingredients: [{ category: 'wood', name: 'Any Wood', count: 10 }]
-  },
-  {
-    id: 'stone_block',
-    output: 'stone_block',
-    count: 1,
-    minTableLevel: 1,
-    ingredients: [{ category: 'stone', name: 'Any Stone', count: 10 }]
-  },
+  ...timberRecipes,
+  ...blockRecipes,
   {
     id: 'chest',
     output: 'chest',
     count: 1,
     minTableLevel: 1,
-    ingredients: [{ id: 'timber', count: 5 }]
+    ingredients: [{ category: 'timber', name: 'Any Timber', count: 5 }]
   },
   {
     id: 'stone_pickaxe',
@@ -26,7 +34,7 @@ export const RECIPES = [
     count: 1,
     minTableLevel: 2,
     ingredients: [
-      { id: 'timber', count: 1 },
+      { category: 'timber', name: 'Any Timber', count: 1 },
       { category: 'stone', name: 'Any Stone', count: 3 }
     ]
   },
@@ -36,7 +44,7 @@ export const RECIPES = [
     count: 1,
     minTableLevel: 2,
     ingredients: [
-      { id: 'timber', count: 1 },
+      { category: 'timber', name: 'Any Timber', count: 1 },
       { category: 'stone', name: 'Any Stone', count: 2 }
     ]
   }

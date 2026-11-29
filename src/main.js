@@ -13,7 +13,13 @@ import { addItem, hasItem } from './systems/InventorySystem.js';
 import { findClosestInteractable } from './systems/InteractionSystem.js';
 import { startExtraction, cancelExtraction, updateExtraction, updateResourceRegen } from './systems/ExtractionSystem.js';
 import { getTentDoorTile, isPlacementValid } from './systems/TentLayoutSystem.js';
-import { saveGame, loadSavedGame, applySaveToState } from './systems/SaveSystem.js';
+import { saveGame, applySaveToState } from './systems/SaveSystem.js';
+import {
+  registerCharacter,
+  loginCharacter,
+  syncPlayerToRepo,
+  isRemoteRepoEnabled
+} from './systems/AccountSystem.js';
 import { renderPlainScene } from './graphics/WorldRenderer.js';
 import { renderTentScene } from './graphics/InteriorRenderer.js';
 import { HudUI } from './ui/HudUI.js';
@@ -21,6 +27,7 @@ import { PromptUI } from './ui/PromptUI.js';
 import { InventoryUI } from './ui/InventoryUI.js';
 import { CraftingUI } from './ui/CraftingUI.js';
 import { SkillsUI } from './ui/SkillsUI.js';
+import { RankingUI } from './ui/RankingUI.js';
 import { StartMenuUI } from './ui/StartMenuUI.js';
 
 const canvas = document.getElementById('game');
@@ -36,6 +43,7 @@ let viewH = 0;
 let time = 0;
 let hudTick = 0;
 let isPointerMoving = false;
+let pendingInteract = null;
 
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -48,6 +56,7 @@ function resize() {
 
 const promptUI = new PromptUI(triggerInteraction);
 const skillsUI = new SkillsUI(state);
+const rankingUI = new RankingUI(state);
 
 const inventoryUI = new InventoryUI(
   state,
@@ -62,14 +71,37 @@ const craftingUI = new CraftingUI(
   (msg) => promptUI.showToast(msg)
 );
 
+function syncHudPanelButtons() {
+  hudUI.setPanelStates({
+    inv: inventoryUI.isVisible(),
+    skills: skillsUI.isVisible(),
+    rank: rankingUI.isVisible()
+  });
+}
+
 const hudUI = new HudUI(
-  () => {
+  async () => {
     if (!state.started) return;
-    saveGame(state);
-    const loc = state.location === 'tent' ? 'Tent' : `X: ${Math.floor(state.player.x)}, Y: ${Math.floor(state.player.y)}`;
-    promptUI.showToast(`Saved (${loc})`);
+    const payload = saveGame(state);
+    const synced = await syncPlayerToRepo(state, payload);
+    if (rankingUI.isVisible()) rankingUI.refresh();
+    promptUI.showToast(
+      synced.ok && isRemoteRepoEnabled() ? 'Saved & Synced!' : 'Saved'
+    );
   },
-  () => toggleArrangeMode()
+  () => toggleArrangeMode(),
+  () => {
+    inventoryUI.toggleCorner();
+    syncHudPanelButtons();
+  },
+  () => {
+    skillsUI.toggleCorner();
+    syncHudPanelButtons();
+  },
+  () => {
+    rankingUI.toggleCorner();
+    syncHudPanelButtons();
+  }
 );
 
 function closeAllModals() {
@@ -102,6 +134,7 @@ function toggleArrangeMode() {
     cancelArrangeMode();
   } else {
     state.player.target = null;
+    pendingInteract = null;
     state.arrange.active = true;
     state.arrange.mode = 'move';
     state.arrange.movingObj = null;
@@ -116,6 +149,7 @@ function startPlaceChestMode(slotIdx) {
     return;
   }
   state.player.target = null;
+  pendingInteract = null;
   state.arrange.active = true;
   state.arrange.mode = 'place_chest';
   state.arrange.movingObj = null;
@@ -129,7 +163,7 @@ function startPlaceChestMode(slotIdx) {
 function pickUpEmptyChest(chestObj) {
   if (chestObj.type !== 'chest') return;
   if (!chestObj.container.every((s) => s === null)) {
-    promptUI.showToast('Empty the chest before picking it up!');
+    promptUI.showToast('Empty the chest before taking it!');
     return;
   }
   if (!addItem(state.inventory, 'chest', 1, false)) {
@@ -139,7 +173,7 @@ function pickUpEmptyChest(chestObj) {
   state.tentObjects = state.tentObjects.filter((o) => o.id !== chestObj.id);
   closeAllModals();
   inventoryUI.render();
-  promptUI.showToast('Picked up Chest to Backpack');
+  promptUI.showToast('Took Chest to Inventory');
 }
 
 function getPointerWorldPos(e) {
@@ -147,11 +181,145 @@ function getPointerWorldPos(e) {
   return camera.screenToWorld(e.clientX - rect.left, e.clientY - rect.top, viewW, viewH);
 }
 
+function findClickedTarget(sx, sy) {
+  if (state.location === 'tent') {
+    const hits = [];
+
+    for (const obj of state.tentObjects) {
+      const tl = camera.worldToScreen(obj.x, obj.y, 0, viewW, viewH);
+      const br = camera.worldToScreen(obj.x + obj.w, obj.y + obj.h, 0, viewW, viewH);
+      if (sx >= tl.x && sx <= br.x && sy >= tl.y - 16 && sy <= br.y + 4) {
+        const cx = obj.x + obj.w * 0.5;
+        const cy = obj.y + obj.h * 0.5;
+        if (obj.type === 'bed') {
+          hits.push({ type: 'bed', ref: obj, label: 'Rest on Bed (E)', x: cx, y: cy, range: 1.35, sortY: obj.y + obj.h });
+        } else if (obj.type === 'chest') {
+          hits.push({ type: 'container', ref: obj, label: 'Open Chest (E)', x: cx, y: cy, range: 1.25, sortY: obj.y + obj.h });
+        } else if (obj.type === 'craft') {
+          hits.push({ type: 'craft', ref: obj, label: 'Crafting Table (E)', x: cx, y: cy, range: 1.25, sortY: obj.y + obj.h });
+        }
+      }
+    }
+
+    const door = getTentDoorTile(state.tentSize);
+    const doorTL = camera.worldToScreen(door.x, door.y, 0, viewW, viewH);
+    if (
+      sx >= doorTL.x &&
+      sx <= doorTL.x + CONFIG.TILE_W &&
+      sy >= doorTL.y &&
+      sy <= doorTL.y + CONFIG.TILE_H + 8
+    ) {
+      hits.push({
+        type: 'exit',
+        ref: door,
+        label: 'Exit Tent (E)',
+        x: door.x + 0.5,
+        y: door.y + 0.65,
+        range: 0.95,
+        sortY: door.y + 1
+      });
+    }
+
+    if (hits.length === 0) return null;
+    hits.sort((a, b) => b.sortY - a.sortY);
+    return hits[0];
+  }
+
+  if (state.location !== 'plain' || !state.world) return null;
+
+  const hits = [];
+
+  for (const patch of state.world.stones) {
+    for (const rock of patch.rocks) {
+      if (rock.remaining <= 0) continue;
+      const base = camera.worldToScreen(rock.x, rock.y, 0, viewW, viewH);
+      const sc = rock.scale || 1;
+      if (Math.abs(sx - base.x) <= 22 * sc && sy >= base.y - 24 * sc && sy <= base.y + 10 * sc) {
+        hits.push({
+          type: 'stone',
+          ref: rock,
+          label: `Mine Stone (E) [${rock.remaining}]`,
+          x: rock.x,
+          y: rock.y,
+          range: 1.25,
+          sortY: rock.y
+        });
+      }
+    }
+  }
+
+  for (const forest of state.world.forests) {
+    for (const tree of forest.trees) {
+      if (tree.remaining <= 0) continue;
+      const base = camera.worldToScreen(tree.x, tree.y, 0, viewW, viewH);
+      const sc = tree.scale || 1;
+      if (Math.abs(sx - base.x) <= 22 * sc && sy >= base.y - 54 * sc && sy <= base.y + 8 * sc) {
+        hits.push({
+          type: 'tree',
+          ref: tree,
+          label: `Chop Tree (E) [${tree.remaining}]`,
+          x: tree.x,
+          y: tree.y,
+          range: 1.2,
+          sortY: tree.y
+        });
+      }
+    }
+  }
+
+  for (const pond of state.world.ponds) {
+    for (const spot of pond.spots) {
+      if (spot.remaining <= 0) continue;
+      const pos = camera.worldToScreen(spot.x, spot.y, 0, viewW, viewH);
+      if (Math.hypot(sx - pos.x, (sy - pos.y) * 1.4) <= 24) {
+        hits.push({
+          type: 'pond',
+          ref: spot,
+          label: `Fish (E) [${spot.remaining}]`,
+          x: spot.x,
+          y: spot.y,
+          range: 1.35,
+          sortY: spot.y
+        });
+      }
+    }
+  }
+
+  const t = state.world.tent;
+  const tl = camera.worldToScreen(t.x, t.y, 0, viewW, viewH);
+  const br = camera.worldToScreen(t.x + 2, t.y + 2, 0, viewW, viewH);
+  if (sx >= tl.x && sx <= br.x && sy >= tl.y - 26 && sy <= br.y) {
+    hits.push({
+      type: 'tent',
+      ref: t,
+      label: 'Enter Tent (E)',
+      x: t.x + 1.0,
+      y: t.y + 2.15,
+      range: 1.15,
+      sortY: t.y + 1.9
+    });
+  }
+
+  if (hits.length === 0) return null;
+  hits.sort((a, b) => b.sortY - a.sortY);
+  return hits[0];
+}
+
+function isPendingValid(pending) {
+  if (!pending) return false;
+  if (['exit', 'bed', 'container', 'craft'].includes(pending.type)) {
+    return state.location === 'tent';
+  }
+  if (pending.type === 'tent') return state.location === 'plain';
+  return state.location === 'plain' && pending.ref && pending.ref.remaining > 0;
+}
+
 function setMoveTargetFromEvent(e) {
   const pos = getPointerWorldPos(e);
   const maxW = state.location === 'tent' ? state.tentSize.w : CONFIG.GRID_SIZE;
   const maxH = state.location === 'tent' ? state.tentSize.h : CONFIG.GRID_SIZE;
 
+  pendingInteract = null;
   state.player.target = {
     x: Math.max(0.35, Math.min(maxW - 0.35, pos.x)),
     y: Math.max(0.38, Math.min(maxH - 0.32, pos.y))
@@ -160,10 +328,37 @@ function setMoveTargetFromEvent(e) {
   cancelExtraction(state);
 }
 
-// Point-and-click / Touch-and-drag movement
+// Point-and-click / Touch-and-drag movement & click-to-interact
 canvas.addEventListener('pointerdown', (e) => {
   if (!state.started || isModalOpen() || state.arrange.active) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left;
+  const sy = e.clientY - rect.top;
+  const clickedTarget = findClickedTarget(sx, sy);
+
+  if (clickedTarget) {
+    isPointerMoving = false;
+    if (state.extraction.active && state.extraction.targetRef === clickedTarget.ref) {
+      return;
+    }
+
+    const dist = Math.hypot(state.player.x - clickedTarget.x, state.player.y - clickedTarget.y);
+    if (dist <= clickedTarget.range) {
+      state.player.target = null;
+      pendingInteract = null;
+      cancelExtraction(state);
+      state.highlightedTarget = clickedTarget;
+      triggerInteraction();
+    } else {
+      cancelExtraction(state);
+      pendingInteract = clickedTarget;
+      state.player.target = { x: clickedTarget.x, y: clickedTarget.y };
+      state.player.stuckTime = 0;
+    }
+    return;
+  }
 
   isPointerMoving = true;
   setMoveTargetFromEvent(e);
@@ -262,6 +457,7 @@ function checkHourlyRegen() {
   state.grassDetails = generateGrassDetails();
   state.fish = createFishForPonds(state.world.ponds);
   cancelExtraction(state);
+  pendingInteract = null;
   state.player.target = null;
 
   if (state.location === 'tent') {
@@ -346,36 +542,61 @@ input.onPress('Escape', () => {
   else if (isModalOpen()) closeAllModals();
 });
 
-// --- Start / Continue ---
-const saved = loadSavedGame();
+function enterWorldAfterAuth() {
+  state.grassDetails = generateGrassDetails();
+  if (!state.world) state.world = generateWorld(true);
+  state.fish = createFishForPonds(state.world.ponds);
+  checkHourlyRegen();
+  state.started = true;
+  camera.follow(
+    state.location === 'tent' ? state.tentSize.w * 0.5 : state.player.x,
+    state.location === 'tent' ? state.tentSize.h * 0.5 : state.player.y,
+    0, true
+  );
+  hudUI.show();
+  inventoryUI.setVisible(true);
+  skillsUI.setVisible(true);
+  rankingUI.setVisible(false);
+  syncHudPanelButtons();
+}
+
+// --- Character Login / Create ---
 new StartMenuUI(
-  saved,
-  () => {
-    state.grassDetails = generateGrassDetails();
-    state.world = generateWorld(true);
-    state.fish = createFishForPonds(state.world.ponds);
-    state.started = true;
-    camera.follow(state.player.x, state.player.y, 0, true);
-    hudUI.show();
-    inventoryUI.showCorner();
-    skillsUI.showCorner();
+  async (name, password) => {
+    const res = await loginCharacter(name, password);
+    if (!res.ok) return res;
+
+    state.account = {
+      key: res.account.key,
+      name: res.account.name,
+      passHash: res.account.passHash
+    };
+
+    if (res.account.saveData) {
+      applySaveToState(state, res.account.saveData);
+    } else if (res.account.skills) {
+      state.skills = res.account.skills;
+    }
+
+    enterWorldAfterAuth();
+    promptUI.showToast(`Welcome back, ${state.account.name}!`);
+    return { ok: true };
   },
-  () => {
-    applySaveToState(state, saved);
-    state.grassDetails = generateGrassDetails();
-    if (!state.world) state.world = generateWorld(false);
-    state.fish = createFishForPonds(state.world.ponds);
-    checkHourlyRegen();
-    state.started = true;
-    camera.follow(
-      state.location === 'tent' ? state.tentSize.w * 0.5 : state.player.x,
-      state.location === 'tent' ? state.tentSize.h * 0.5 : state.player.y,
-      0, true
-    );
-    hudUI.show();
-    inventoryUI.showCorner();
-    skillsUI.showCorner();
-    promptUI.showToast('Loaded Saved Location');
+  async (name, password) => {
+    const res = await registerCharacter(name, password);
+    if (!res.ok) return res;
+
+    state.account = {
+      key: res.account.key,
+      name: res.account.name,
+      passHash: res.account.passHash
+    };
+
+    enterWorldAfterAuth();
+    const payload = saveGame(state);
+    await syncPlayerToRepo(state, payload);
+    promptUI.showToast(`Created ${state.account.name}!`);
+    return { ok: true };
   }
 );
 
@@ -407,6 +628,23 @@ function update(dt) {
   const moved = updatePlayer(state.player, input, boxes, maxW, maxH, maxSpeed, dt);
   if (moved) cancelExtraction(state);
 
+  if (pendingInteract) {
+    if (!isPendingValid(pendingInteract)) {
+      pendingInteract = null;
+    } else {
+      const dist = Math.hypot(state.player.x - pendingInteract.x, state.player.y - pendingInteract.y);
+      if (dist <= pendingInteract.range) {
+        const target = pendingInteract;
+        pendingInteract = null;
+        state.player.target = null;
+        state.highlightedTarget = target;
+        triggerInteraction();
+      } else if (!state.player.target) {
+        pendingInteract = null;
+      }
+    }
+  }
+
   updateExtraction(state, dt, ({ itemDef, skillId, xpGain, levelResult }) => {
     inventoryUI.render();
     skillsUI.renderCorner();
@@ -414,6 +652,13 @@ function update(dt) {
     if (!itemDef) {
       promptUI.showToast('Backpack is full!');
       return;
+    }
+
+    if (levelResult.leveledUp) {
+      const payload = saveGame(state);
+      syncPlayerToRepo(state, payload).then(() => {
+        if (rankingUI.isVisible()) rankingUI.refresh();
+      });
     }
 
     if (levelResult.unlockedItems.length > 0) {

@@ -41,16 +41,18 @@ export function findClosestInteractable(state) {
       range: 1.15
     });
 
-    for (const s of state.world.stones) {
-      if (s.remaining > 0) {
-        candidates.push({
-          type: 'stone',
-          ref: s,
-          label: `Mine Stone (E) [${s.remaining}]`,
-          x: s.x + 1.0,
-          y: s.y + 1.0,
-          range: 1.7
-        });
+    for (const patch of state.world.stones) {
+      for (const rock of patch.rocks) {
+        if (rock.remaining > 0) {
+          candidates.push({
+            type: 'stone',
+            ref: rock,
+            label: `Mine Stone (E) [${rock.remaining}]`,
+            x: rock.x,
+            y: rock.y,
+            range: 1.25
+          });
+        }
       }
     }
 
@@ -69,18 +71,19 @@ export function findClosestInteractable(state) {
       }
     }
 
-    // Fish Ponds (distance to nearest shoreline edge)
     for (const pond of state.world.ponds) {
-      const nx = Math.max(pond.x, Math.min(p.x, pond.x + pond.w));
-      const ny = Math.max(pond.y, Math.min(p.y, pond.y + pond.h));
-      candidates.push({
-        type: 'pond',
-        ref: pond,
-        label: 'Fish (E)',
-        x: nx,
-        y: ny,
-        range: 1.15
-      });
+      for (const spot of pond.spots) {
+        if (spot.remaining > 0) {
+          candidates.push({
+            type: 'pond',
+            ref: spot,
+            label: `Fish (E) [${spot.remaining}]`,
+            x: spot.x,
+            y: spot.y,
+            range: 1.35
+          });
+        }
+      }
     }
   }
 

@@ -1,6 +1,6 @@
 import { TENT_LEVELS, CRAFTING_TABLE_LEVELS } from '../config.js';
 import { rectsOverlap } from '../engine/Collision.js';
-import { canCraftFromSources, consumeFromSources, getAllResourceSources } from './InventorySystem.js';
+import { canCraftFromSources, consumeIngredientFromSources, getAllResourceSources } from './InventorySystem.js';
 
 export function getTentDoorTile(tentSize) {
   return { x: Math.floor(tentSize.w / 2), y: tentSize.h - 1 };
@@ -42,7 +42,7 @@ export function upgradeTent(state) {
   if (!canCraftFromSources(sources, next.cost)) return false;
 
   for (const ing of next.cost) {
-    consumeFromSources(sources, ing.id, ing.count);
+    consumeIngredientFromSources(sources, ing);
   }
 
   state.tentLevel = next.level;
@@ -62,7 +62,7 @@ export function upgradeCraftingTable(state) {
   if (!canCraftFromSources(sources, next.cost)) return false;
 
   for (const ing of next.cost) {
-    consumeFromSources(sources, ing.id, ing.count);
+    consumeIngredientFromSources(sources, ing);
   }
 
   state.craftingTableLevel = next.level;

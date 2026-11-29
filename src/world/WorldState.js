@@ -14,6 +14,7 @@ export function createDefaultTentObjects() {
 export function createInitialState() {
   return {
     started: false,
+    account: null, // { key, name, passHash }
     location: 'plain', // 'plain' | 'tent'
     roundEndsAt: Date.now() + CONFIG.ROUND_MS,
     tentReturnX: 20.5,

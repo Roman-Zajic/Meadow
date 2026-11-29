@@ -39,6 +39,11 @@ export function updateExtraction(state, dt, onComplete) {
   const ext = state.extraction;
   if (!ext.active || !ext.targetRef) return;
 
+  if (ext.targetRef.remaining <= 0) {
+    cancelExtraction(state);
+    return;
+  }
+
   ext.progress += dt / ext.duration;
   if (ext.progress >= 1) {
     const skillId = targetToSkill(ext.targetType);
@@ -46,15 +51,20 @@ export function updateExtraction(state, dt, onComplete) {
     const itemDef = rollHarvestItem(skillId, skillLevel);
 
     if (itemDef && addItem(state.inventory, itemDef.id, 1, false)) {
-      if (ext.targetType !== 'pond') {
-        ext.targetRef.remaining = Math.max(0, ext.targetRef.remaining - 1);
-        if (ext.targetRef.remaining === 0) {
-          ext.targetRef.regenTimer = CONFIG.RESOURCE_REGEN_SECONDS || 60;
-        }
+      ext.targetRef.remaining = Math.max(0, ext.targetRef.remaining - 1);
+      if (ext.targetRef.remaining === 0) {
+        ext.targetRef.regenTimer = CONFIG.RESOURCE_REGEN_SECONDS || 60;
       }
+
       const xpGain = 20 + itemDef.tier * 5;
       const levelResult = grantSkillXp(state, skillId, xpGain);
       onComplete({ itemDef, skillId, xpGain, levelResult });
+
+      const hasSpace = state.inventory.some((slot) => slot === null);
+      if (ext.targetRef.remaining > 0 && hasSpace) {
+        ext.progress = 0;
+        return;
+      }
     } else {
       onComplete({ itemDef: null });
     }
@@ -79,8 +89,13 @@ export function updateResourceRegen(world, dt) {
     }
   };
 
-  for (const s of world.stones) tickNode(s);
+  for (const patch of world.stones) {
+    for (const r of patch.rocks) tickNode(r);
+  }
   for (const forest of world.forests) {
     for (const t of forest.trees) tickNode(t);
+  }
+  for (const pond of world.ponds) {
+    for (const spot of pond.spots) tickNode(spot);
   }
 }

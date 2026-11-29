@@ -37,9 +37,22 @@ export class InventoryUI {
     });
   }
 
+  isVisible() {
+    return this.cornerEl.classList.contains('visible');
+  }
+
+  setVisible(visible) {
+    this.cornerEl.classList.toggle('visible', visible);
+    if (visible) this.render();
+  }
+
+  toggleCorner() {
+    this.setVisible(!this.isVisible());
+    return this.isVisible();
+  }
+
   showCorner() {
-    this.cornerEl.classList.add('visible');
-    this.render();
+    this.setVisible(true);
   }
 
   openContainer(obj) {
@@ -96,11 +109,8 @@ export class InventoryUI {
     this.renderGrid(this.playerGridEl, this.state.inventory, 'inv');
     if (this.isContainerOpen() && this.activeContainerObj) {
       this.renderGrid(this.chestGridEl, this.activeContainerObj.container, 'box');
-
       const isEmpty = this.activeContainerObj.container.every((s) => s === null);
-      this.pickUpBtn.style.display = 'block';
-      this.pickUpBtn.disabled = !isEmpty;
-      this.pickUpBtn.textContent = isEmpty ? 'Pick Up to Backpack' : 'Empty Chest to Pick Up';
+      this.pickUpBtn.style.display = isEmpty ? 'block' : 'none';
     } else {
       this.pickUpBtn.style.display = 'none';
     }

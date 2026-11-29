@@ -11,8 +11,10 @@ export function getSolidBoxes(location, world) {
   const boxes = [];
   boxes.push({ x: world.tent.x + 0.08, y: world.tent.y + 0.08, w: 1.84, h: 1.84 });
 
-  for (const s of world.stones) {
-    boxes.push({ x: s.x + 0.14, y: s.y + 0.14, w: s.w - 0.28, h: s.h - 0.28 });
+  for (const patch of world.stones) {
+    for (const r of patch.rocks) {
+      boxes.push({ x: r.x - 0.26, y: r.y - 0.18, w: 0.52, h: 0.36 });
+    }
   }
   for (const p of world.ponds) {
     boxes.push({ x: p.x + 0.1, y: p.y + 0.1, w: p.w - 0.2, h: p.h - 0.2 });

@@ -73,18 +73,20 @@ export function renderPlainScene(ctx, state, camera, viewW, viewH, time) {
 
   const targetRef = state.highlightedTarget?.ref;
   state.world.ponds.forEach((pond, idx) =>
-    drawPond(ctx, pond, idx, targetRef === pond, state.fish, camera, viewW, viewH, time)
+    drawPond(ctx, pond, idx, targetRef, state.fish, camera, viewW, viewH, time)
   );
 
   drawMoveTarget(ctx, state.player, camera, viewW, viewH, time);
 
   const drawList = [];
 
-  for (const s of state.world.stones) {
-    drawList.push({
-      y: s.y + s.h * 0.85,
-      draw: () => drawStone(ctx, s, targetRef === s, camera, viewW, viewH, time)
-    });
+  for (const patch of state.world.stones) {
+    for (const r of patch.rocks) {
+      drawList.push({
+        y: r.y,
+        draw: () => drawStone(ctx, r, targetRef === r, camera, viewW, viewH, time)
+      });
+    }
   }
 
   for (const f of state.world.forests) {
@@ -149,19 +151,10 @@ function drawRegenBar(ctx, x, y, regenTimer) {
   ctx.restore();
 }
 
-function drawPond(ctx, pond, pondIdx, isHighlighted, fishList, camera, viewW, viewH, time) {
+function drawPond(ctx, pond, pondIdx, targetRef, fishList, camera, viewW, viewH, time) {
   const tl = camera.worldToScreen(pond.x, pond.y, 0, viewW, viewH);
   const pw = pond.w * CONFIG.TILE_W;
   const ph = pond.h * CONFIG.TILE_H;
-
-  if (isHighlighted) {
-    const pulse = 0.55 + Math.sin(time * 5) * 0.2;
-    ctx.strokeStyle = `rgba(125, 249, 255, ${pulse})`;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(tl.x, tl.y, pw, ph, 24);
-    ctx.stroke();
-  }
 
   ctx.fillStyle = '#a89670';
   ctx.beginPath();
@@ -202,47 +195,85 @@ function drawPond(ctx, pond, pondIdx, isHighlighted, fishList, camera, viewW, vi
     ctx.fill();
     ctx.restore();
   }
+
+  for (const spot of pond.spots) {
+    drawFishSpot(ctx, spot, targetRef === spot, camera, viewW, viewH, time);
+  }
 }
 
-function drawStone(ctx, s, isHighlighted, camera, viewW, viewH, time) {
-  const base = camera.worldToScreen(s.x + 1, s.y + 1.1, 0, viewW, viewH);
+function drawFishSpot(ctx, spot, isHighlighted, camera, viewW, viewH, time) {
+  const pos = camera.worldToScreen(spot.x, spot.y, 0, viewW, viewH);
 
-  if (isHighlighted) drawGlowHalo(ctx, base.x, base.y + 2, 40, 22, time);
+  if (isHighlighted) drawGlowHalo(ctx, pos.x, pos.y, 20, 12, time);
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+  if (spot.remaining <= 0) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(pos.x, pos.y, 9, 5.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    drawRegenBar(ctx, pos.x, pos.y - 12, spot.regenTimer);
+    return;
+  }
+
+  const ripple = (time * 0.9 + spot.x) % 1;
+  ctx.strokeStyle = `rgba(210, 245, 255, ${0.65 * (1 - ripple)})`;
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.ellipse(base.x + 3, base.y + 4, 34, 18, 0, 0, Math.PI * 2);
+  ctx.ellipse(pos.x, pos.y, 6 + ripple * 10, 3.5 + ripple * 6, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(210, 245, 255, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(pos.x, pos.y, 6, 3.5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffe066';
+  ctx.beginPath();
+  ctx.ellipse(pos.x, pos.y, 3.5, 1.8, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawStone(ctx, r, isHighlighted, camera, viewW, viewH, time) {
+  const base = camera.worldToScreen(r.x, r.y, 0, viewW, viewH);
+  const sc = r.scale || 1;
+
+  if (isHighlighted) drawGlowHalo(ctx, base.x, base.y + 1, 24 * sc, 13 * sc, time);
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+  ctx.beginPath();
+  ctx.ellipse(base.x + 2, base.y + 2, 18 * sc, 10 * sc, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  if (s.remaining <= 0) {
+  if (r.remaining <= 0) {
     ctx.fillStyle = '#5c636e';
     ctx.beginPath();
-    ctx.ellipse(base.x - 8, base.y, 12, 7, 0, 0, Math.PI * 2);
-    ctx.ellipse(base.x + 10, base.y + 3, 10, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(base.x - 5 * sc, base.y, 7 * sc, 4 * sc, 0, 0, Math.PI * 2);
+    ctx.ellipse(base.x + 6 * sc, base.y + 2, 5.5 * sc, 3.5 * sc, 0, 0, Math.PI * 2);
     ctx.fill();
-    drawRegenBar(ctx, base.x, base.y - 16, s.regenTimer);
+    drawRegenBar(ctx, base.x, base.y - 12 * sc, r.regenTimer);
     return;
   }
 
   ctx.fillStyle = '#6f7782';
   ctx.beginPath();
-  ctx.moveTo(base.x - 32, base.y + 4);
-  ctx.lineTo(base.x - 24, base.y - 24);
-  ctx.lineTo(base.x - 2, base.y - 34);
-  ctx.lineTo(base.x + 24, base.y - 22);
-  ctx.lineTo(base.x + 32, base.y + 5);
-  ctx.lineTo(base.x + 8, base.y + 12);
-  ctx.lineTo(base.x - 16, base.y + 11);
+  ctx.moveTo(base.x - 17 * sc, base.y + 2 * sc);
+  ctx.lineTo(base.x - 13 * sc, base.y - 13 * sc);
+  ctx.lineTo(base.x - 1 * sc, base.y - 19 * sc);
+  ctx.lineTo(base.x + 13 * sc, base.y - 12 * sc);
+  ctx.lineTo(base.x + 17 * sc, base.y + 3 * sc);
+  ctx.lineTo(base.x + 4 * sc, base.y + 7 * sc);
+  ctx.lineTo(base.x - 9 * sc, base.y + 6 * sc);
   ctx.closePath();
   ctx.fill();
 
   ctx.fillStyle = '#9aa3af';
   ctx.beginPath();
-  ctx.moveTo(base.x - 24, base.y - 24);
-  ctx.lineTo(base.x - 2, base.y - 34);
-  ctx.lineTo(base.x + 24, base.y - 22);
-  ctx.lineTo(base.x + 4, base.y - 12);
-  ctx.lineTo(base.x - 18, base.y - 14);
+  ctx.moveTo(base.x - 13 * sc, base.y - 13 * sc);
+  ctx.lineTo(base.x - 1 * sc, base.y - 19 * sc);
+  ctx.lineTo(base.x + 13 * sc, base.y - 12 * sc);
+  ctx.lineTo(base.x + 2 * sc, base.y - 6 * sc);
+  ctx.lineTo(base.x - 10 * sc, base.y - 8 * sc);
   ctx.closePath();
   ctx.fill();
 }

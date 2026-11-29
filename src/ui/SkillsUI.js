@@ -14,16 +14,40 @@ export class SkillsUI {
     this.activeSkillId = null;
   }
 
+  isVisible() {
+    return this.cornerEl.classList.contains('visible');
+  }
+
+  setVisible(visible) {
+    this.cornerEl.classList.toggle('visible', visible);
+    if (visible) this.renderCorner();
+  }
+
+  toggleCorner() {
+    this.setVisible(!this.isVisible());
+    return this.isVisible();
+  }
+
   showCorner() {
-    this.cornerEl.classList.add('visible');
-    this.renderCorner();
+    this.setVisible(true);
   }
 
   renderCorner() {
     this.listEl.innerHTML = '';
+    let totalLevel = 0;
+    let bestProg = { level: 0, percent: 0 };
+
     for (const skillId of SKILL_ORDER) {
       const def = SKILLS[skillId];
       const prog = getSkillProgress(this.state.skills[skillId]);
+      totalLevel += prog.level;
+
+      if (
+        prog.level > bestProg.level ||
+        (prog.level === bestProg.level && prog.percent > bestProg.percent)
+      ) {
+        bestProg = prog;
+      }
 
       const row = document.createElement('div');
       row.className = 'skill-row';
@@ -39,6 +63,19 @@ export class SkillsUI {
       row.addEventListener('click', () => this.openSkillModal(skillId));
       this.listEl.appendChild(row);
     }
+
+    const totalRow = document.createElement('div');
+    totalRow.className = 'skill-row total-row';
+    totalRow.innerHTML = `
+      <div class="skill-top">
+        <span>Total Level</span>
+        <span class="skill-lvl">Lv. ${totalLevel}</span>
+      </div>
+      <div class="xp-track">
+        <div class="xp-fill" style="width:${bestProg.percent}%"></div>
+      </div>
+    `;
+    this.listEl.appendChild(totalRow);
 
     if (this.isModalOpen() && this.activeSkillId) {
       this.renderSkillModal(this.activeSkillId);
