@@ -35,6 +35,7 @@ let viewW = 0;
 let viewH = 0;
 let time = 0;
 let hudTick = 0;
+let isPointerMoving = false;
 
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -100,10 +101,11 @@ function toggleArrangeMode() {
   if (state.arrange.active) {
     cancelArrangeMode();
   } else {
+    state.player.target = null;
     state.arrange.active = true;
     state.arrange.mode = 'move';
     state.arrange.movingObj = null;
-    promptUI.showToast('Click any tent item to move it (Esc to cancel)');
+    promptUI.showToast('Tap/click any tent item to move it (Esc to cancel)');
   }
 }
 
@@ -113,6 +115,7 @@ function startPlaceChestMode(slotIdx) {
     cancelArrangeMode();
     return;
   }
+  state.player.target = null;
   state.arrange.active = true;
   state.arrange.mode = 'place_chest';
   state.arrange.movingObj = null;
@@ -120,7 +123,7 @@ function startPlaceChestMode(slotIdx) {
   state.arrange.hoverX = Math.floor(state.player.x);
   state.arrange.hoverY = Math.floor(state.player.y);
   state.arrange.valid = false;
-  promptUI.showToast('Hover over an empty tile & click to place Chest (Right-click / Esc to cancel)');
+  promptUI.showToast('Tap/click an empty tile to place Chest');
 }
 
 function pickUpEmptyChest(chestObj) {
@@ -139,25 +142,57 @@ function pickUpEmptyChest(chestObj) {
   promptUI.showToast('Picked up Chest to Backpack');
 }
 
-function getHoveredGridTile(e) {
+function getPointerWorldPos(e) {
   const rect = canvas.getBoundingClientRect();
-  const worldPos = camera.screenToWorld(e.clientX - rect.left, e.clientY - rect.top, viewW, viewH);
-  return { gx: Math.floor(worldPos.x), gy: Math.floor(worldPos.y) };
+  return camera.screenToWorld(e.clientX - rect.left, e.clientY - rect.top, viewW, viewH);
 }
 
-canvas.addEventListener('mousemove', (e) => {
-  if (!state.arrange.active || state.location !== 'tent') return;
-  const { gx, gy } = getHoveredGridTile(e);
-  state.arrange.hoverX = gx;
-  state.arrange.hoverY = gy;
+function setMoveTargetFromEvent(e) {
+  const pos = getPointerWorldPos(e);
+  const maxW = state.location === 'tent' ? state.tentSize.w : CONFIG.GRID_SIZE;
+  const maxH = state.location === 'tent' ? state.tentSize.h : CONFIG.GRID_SIZE;
 
-  if (state.arrange.mode === 'move' && state.arrange.movingObj) {
-    const obj = state.arrange.movingObj;
-    state.arrange.valid = isPlacementValid(state, obj.w, obj.h, gx, gy, obj.id);
-  } else if (state.arrange.mode === 'place_chest') {
-    state.arrange.valid = isPlacementValid(state, 1, 1, gx, gy, null);
+  state.player.target = {
+    x: Math.max(0.35, Math.min(maxW - 0.35, pos.x)),
+    y: Math.max(0.38, Math.min(maxH - 0.32, pos.y))
+  };
+  state.player.stuckTime = 0;
+  cancelExtraction(state);
+}
+
+// Point-and-click / Touch-and-drag movement
+canvas.addEventListener('pointerdown', (e) => {
+  if (!state.started || isModalOpen() || state.arrange.active) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+  isPointerMoving = true;
+  setMoveTargetFromEvent(e);
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (state.arrange.active && state.location === 'tent') {
+    const pos = getPointerWorldPos(e);
+    const gx = Math.floor(pos.x);
+    const gy = Math.floor(pos.y);
+    state.arrange.hoverX = gx;
+    state.arrange.hoverY = gy;
+
+    if (state.arrange.mode === 'move' && state.arrange.movingObj) {
+      const obj = state.arrange.movingObj;
+      state.arrange.valid = isPlacementValid(state, obj.w, obj.h, gx, gy, obj.id);
+    } else if (state.arrange.mode === 'place_chest') {
+      state.arrange.valid = isPlacementValid(state, 1, 1, gx, gy, null);
+    }
+    return;
+  }
+
+  if (isPointerMoving && state.started && !isModalOpen()) {
+    setMoveTargetFromEvent(e);
   }
 });
+
+window.addEventListener('pointerup', () => { isPointerMoving = false; });
+window.addEventListener('pointercancel', () => { isPointerMoving = false; });
 
 canvas.addEventListener('contextmenu', (e) => {
   if (state.arrange.active) {
@@ -168,7 +203,9 @@ canvas.addEventListener('contextmenu', (e) => {
 
 canvas.addEventListener('click', (e) => {
   if (!state.arrange.active || state.location !== 'tent') return;
-  const { gx, gy } = getHoveredGridTile(e);
+  const pos = getPointerWorldPos(e);
+  const gx = Math.floor(pos.x);
+  const gy = Math.floor(pos.y);
   state.arrange.hoverX = gx;
   state.arrange.hoverY = gy;
 
@@ -225,6 +262,7 @@ function checkHourlyRegen() {
   state.grassDetails = generateGrassDetails();
   state.fish = createFishForPonds(state.world.ponds);
   cancelExtraction(state);
+  state.player.target = null;
 
   if (state.location === 'tent') {
     state.tentReturnX = state.world.tent.x + 1;
@@ -253,6 +291,7 @@ function triggerInteraction() {
     state.player.y = door.y + 0.5;
     state.player.vx = 0;
     state.player.vy = 0;
+    state.player.target = null;
     camera.follow(state.tentSize.w * 0.5, state.tentSize.h * 0.5, 0, true);
     inventoryUI.render();
   } else if (target.type === 'exit') {
@@ -263,33 +302,39 @@ function triggerInteraction() {
     state.player.y = state.world.tent.y + 2.55;
     state.player.vx = 0;
     state.player.vy = 0;
+    state.player.target = null;
     camera.follow(state.player.x, state.player.y, 0, true);
     inventoryUI.render();
   } else if (target.type === 'bed') {
     promptUI.showToast('You rested on the bed.');
   } else if (target.type === 'container') {
     input.clear();
+    state.player.target = null;
     inventoryUI.openContainer(target.ref);
   } else if (target.type === 'craft') {
     input.clear();
+    state.player.target = null;
     craftingUI.open();
   } else if (target.type === 'stone') {
     if (!hasItem(state.inventory, 'pickaxe') && !hasItem(state.inventory, 'stone_pickaxe')) {
       promptUI.showToast('Need a Pickaxe in Backpack!');
       return;
     }
+    state.player.target = null;
     startExtraction(state, target);
   } else if (target.type === 'tree') {
     if (!hasItem(state.inventory, 'hatchet') && !hasItem(state.inventory, 'stone_hatchet')) {
       promptUI.showToast('Need a Hatchet in Backpack!');
       return;
     }
+    state.player.target = null;
     startExtraction(state, target);
   } else if (target.type === 'pond') {
     if (!hasItem(state.inventory, 'fishing_rod')) {
       promptUI.showToast('Need a Fishing Rod in Backpack!');
       return;
     }
+    state.player.target = null;
     startExtraction(state, target);
   }
 }

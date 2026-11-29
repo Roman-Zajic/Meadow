@@ -9,7 +9,9 @@ export function createPlayer() {
     facingX: 0,
     facingY: 1,
     walkCycle: 0,
-    leanX: 0
+    leanX: 0,
+    target: null,
+    stuckTime: 0
   };
 }
 
@@ -21,20 +23,44 @@ export function updatePlayer(player, input, boxes, maxW, maxH, maxSpeed, dt) {
   if (input.isDown('KeyW') || input.isDown('ArrowUp')) iy -= 1;
   if (input.isDown('KeyS') || input.isDown('ArrowDown')) iy += 1;
 
-  const len = Math.hypot(ix, iy);
-  if (len > 0) {
-    ix /= len;
-    iy /= len;
+  let desiredSpeed = maxSpeed;
+  let usingTarget = false;
+  const keyLen = Math.hypot(ix, iy);
+
+  if (keyLen > 0) {
+    ix /= keyLen;
+    iy /= keyLen;
+    player.target = null; // Keyboard overrides click target
+    player.stuckTime = 0;
     player.facingX = ix;
     player.facingY = iy;
+  } else if (player.target) {
+    const dx = player.target.x - player.x;
+    const dy = player.target.y - player.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < 0.1) {
+      player.target = null;
+      player.stuckTime = 0;
+    } else {
+      usingTarget = true;
+      ix = dx / dist;
+      iy = dy / dist;
+      player.facingX = ix;
+      player.facingY = iy;
+      if (dist < 0.45) {
+        desiredSpeed = maxSpeed * Math.max(0.35, dist / 0.45);
+      }
+    }
   }
 
+  const hasMove = keyLen > 0 || usingTarget;
   const accel = 26;
   const friction = 15;
 
-  if (len > 0) {
-    player.vx += (ix * maxSpeed - player.vx) * Math.min(1, accel * dt);
-    player.vy += (iy * maxSpeed - player.vy) * Math.min(1, accel * dt);
+  if (hasMove) {
+    player.vx += (ix * desiredSpeed - player.vx) * Math.min(1, accel * dt);
+    player.vy += (iy * desiredSpeed - player.vy) * Math.min(1, accel * dt);
   } else {
     player.vx -= player.vx * Math.min(1, friction * dt);
     player.vy -= player.vy * Math.min(1, friction * dt);
@@ -62,11 +88,24 @@ export function updatePlayer(player, input, boxes, maxW, maxH, maxSpeed, dt) {
     player.vy = 0;
   }
 
+  const movedDist = Math.hypot(player.x - prevX, player.y - prevY);
+  if (usingTarget) {
+    if (movedDist < 0.001) {
+      player.stuckTime += dt;
+      if (player.stuckTime > 0.2) {
+        player.target = null;
+        player.stuckTime = 0;
+      }
+    } else {
+      player.stuckTime = 0;
+    }
+  }
+
   const speed = Math.hypot(player.vx, player.vy);
   player.walkCycle = speed > 0.25 ? player.walkCycle + dt * (7 + speed * 1.1) : 0;
 
   const targetLean = (player.vx / maxSpeed) * 0.14;
   player.leanX += (targetLean - player.leanX) * Math.min(1, 12 * dt);
 
-  return Math.hypot(player.x - prevX, player.y - prevY) > 0.002;
+  return movedDist > 0.002;
 }

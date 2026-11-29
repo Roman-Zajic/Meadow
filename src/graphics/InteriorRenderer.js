@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js';
 import { getTentDoorTile } from '../systems/TentLayoutSystem.js';
-import { drawGhostPlayer } from './PlayerRenderer.js';
+import { drawGhostPlayer, drawMoveTarget } from './PlayerRenderer.js';
 
 export function renderTentScene(ctx, state, camera, viewW, viewH, time) {
   const bg = ctx.createRadialGradient(
@@ -68,6 +68,8 @@ export function renderTentScene(ctx, state, camera, viewW, viewH, time) {
   ctx.beginPath();
   ctx.roundRect(doorTL.x + 5, doorTL.y + TILE_H - 15, TILE_W - 10, 12, 4);
   ctx.fill();
+
+  drawMoveTarget(ctx, state.player, camera, viewW, viewH, time);
 
   const hlRef = state.highlightedTarget?.ref;
   const movingId = state.arrange.movingObj?.id;

@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js';
-import { drawGhostPlayer } from './PlayerRenderer.js';
+import { drawGhostPlayer, drawMoveTarget } from './PlayerRenderer.js';
 
 export function renderPlainScene(ctx, state, camera, viewW, viewH, time) {
   const bg = ctx.createRadialGradient(
@@ -75,6 +75,8 @@ export function renderPlainScene(ctx, state, camera, viewW, viewH, time) {
   state.world.ponds.forEach((pond, idx) =>
     drawPond(ctx, pond, idx, targetRef === pond, state.fish, camera, viewW, viewH, time)
   );
+
+  drawMoveTarget(ctx, state.player, camera, viewW, viewH, time);
 
   const drawList = [];
 

@@ -1,3 +1,19 @@
+export function drawMoveTarget(ctx, player, camera, viewW, viewH, time) {
+  if (!player.target) return;
+  const pos = camera.worldToScreen(player.target.x, player.target.y, 0, viewW, viewH);
+  const pulse = 0.75 + Math.sin(time * 8) * 0.25;
+
+  ctx.save();
+  ctx.strokeStyle = `rgba(125, 249, 255, ${0.75 * pulse})`;
+  ctx.fillStyle = `rgba(125, 249, 255, ${0.16 * pulse})`;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.ellipse(pos.x, pos.y, 10 * pulse, 6 * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawGhostPlayer(ctx, player, extraction, camera, viewW, viewH, time) {
   const speed = Math.hypot(player.vx, player.vy);
   const hop = speed > 0.25
@@ -7,14 +23,12 @@ export function drawGhostPlayer(ctx, player, extraction, camera, viewW, viewH, t
   const ground = camera.worldToScreen(player.x, player.y, 0, viewW, viewH);
   const bodyPos = camera.worldToScreen(player.x, player.y, hop, viewW, viewH);
 
-  // Ground shadow
   const shadowScale = 1 - hop * 1.5;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
   ctx.beginPath();
   ctx.ellipse(ground.x, ground.y + 1, 14 * shadowScale, 8 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Minimalist capsule traveler
   ctx.save();
   ctx.translate(bodyPos.x, bodyPos.y);
   ctx.transform(1, 0, player.leanX, 1, 0, 0);
@@ -32,7 +46,6 @@ export function drawGhostPlayer(ctx, player, extraction, camera, viewW, viewH, t
   ctx.lineWidth = 1.2;
   ctx.stroke();
 
-  // Visor & glowing cyan eyes
   if (player.facingY > -0.65) {
     const lookX = player.facingX * 4.2;
     const lookY = player.facingY * 2.1;
@@ -50,7 +63,6 @@ export function drawGhostPlayer(ctx, player, extraction, camera, viewW, viewH, t
   }
   ctx.restore();
 
-  // Extraction progress bar above character
   if (extraction.active) {
     const barW = 46;
     const barH = 7;
