@@ -1,0 +1,104 @@
+import { SKILLS, SKILL_ORDER, getSkillUnlocks } from '../data/skills.js';
+import { renderItemSvg } from '../data/items.js';
+import { getSkillProgress } from '../systems/SkillsSystem.js';
+
+export class SkillsUI {
+  constructor(state) {
+    this.state = state;
+    this.cornerEl = document.getElementById('skillsCorner');
+    this.listEl = document.getElementById('skillList');
+    this.modalOverlay = document.getElementById('modalOverlay');
+    this.skillModal = document.getElementById('skillModal');
+    this.titleEl = document.getElementById('skillModalTitle');
+    this.bodyEl = document.getElementById('skillDetailBody');
+    this.activeSkillId = null;
+  }
+
+  showCorner() {
+    this.cornerEl.classList.add('visible');
+    this.renderCorner();
+  }
+
+  renderCorner() {
+    this.listEl.innerHTML = '';
+    for (const skillId of SKILL_ORDER) {
+      const def = SKILLS[skillId];
+      const prog = getSkillProgress(this.state.skills[skillId]);
+
+      const row = document.createElement('div');
+      row.className = 'skill-row';
+      row.innerHTML = `
+        <div class="skill-top">
+          <span>${def.name}</span>
+          <span class="skill-lvl">Lv. ${prog.level}</span>
+        </div>
+        <div class="xp-track">
+          <div class="xp-fill" style="width:${prog.percent}%"></div>
+        </div>
+      `;
+      row.addEventListener('click', () => this.openSkillModal(skillId));
+      this.listEl.appendChild(row);
+    }
+
+    if (this.isModalOpen() && this.activeSkillId) {
+      this.renderSkillModal(this.activeSkillId);
+    }
+  }
+
+  openSkillModal(skillId) {
+    this.activeSkillId = skillId;
+    this.skillModal.style.display = 'block';
+    this.modalOverlay.classList.add('visible');
+    this.renderSkillModal(skillId);
+  }
+
+  closeModal() {
+    this.skillModal.style.display = 'none';
+    this.activeSkillId = null;
+  }
+
+  isModalOpen() {
+    return this.skillModal.style.display === 'block' && this.modalOverlay.classList.contains('visible');
+  }
+
+  renderSkillModal(skillId) {
+    const def = SKILLS[skillId];
+    const prog = getSkillProgress(this.state.skills[skillId]);
+    const unlocks = getSkillUnlocks(skillId);
+
+    this.titleEl.textContent = `${def.name} · Level ${prog.level}`;
+
+    const xpSummary = prog.isMax
+      ? `<div class="skill-stat-row"><span>Status</span><span class="req-ok">Max Level Reached</span></div>`
+      : `
+        <div class="skill-stat-row"><span>Current EXP</span><span>${prog.currentXp} / ${prog.requiredXp} XP</span></div>
+        <div class="skill-stat-row"><span>EXP to Next Level</span><span>${prog.remainingXp} XP</span></div>
+        <div class="skill-stat-row"><span>Progress</span><span class="req-ok">${prog.percent}%</span></div>
+      `;
+
+    const unlockRowsHtml = unlocks.map((u) => {
+      const unlocked = prog.level >= u.level;
+      return `
+        <div class="unlock-row ${unlocked ? 'unlocked' : 'locked'}">
+          <div class="unlock-left">
+            <span class="unlock-lvl">Lv. ${u.level}</span>
+            ${renderItemSvg(u.itemId)}
+            <span>${u.itemName}</span>
+          </div>
+          <span class="${unlocked ? 'req-ok' : 'muted'}">${unlocked ? 'Unlocked' : 'Locked'}</span>
+        </div>
+      `;
+    }).join('');
+
+    this.bodyEl.innerHTML = `
+      <div class="skill-stat-card">
+        ${xpSummary}
+        <div class="xp-track-lg">
+          <div class="xp-fill" style="width:${prog.percent}%"></div>
+        </div>
+      </div>
+      <div class="section-label" style="margin:0;">Resource Unlocks</div>
+      <div class="unlock-list">${unlockRowsHtml}</div>
+    `;
+  }
+}

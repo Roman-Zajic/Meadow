@@ -1,0 +1,70 @@
+export function drawGhostPlayer(ctx, player, extraction, camera, viewW, viewH, time) {
+  const speed = Math.hypot(player.vx, player.vy);
+  const hop = speed > 0.25
+    ? Math.abs(Math.sin(player.walkCycle)) * 0.14
+    : Math.sin(time * 2.5) * 0.025;
+
+  const ground = camera.worldToScreen(player.x, player.y, 0, viewW, viewH);
+  const bodyPos = camera.worldToScreen(player.x, player.y, hop, viewW, viewH);
+
+  // Ground shadow
+  const shadowScale = 1 - hop * 1.5;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(ground.x, ground.y + 1, 14 * shadowScale, 8 * shadowScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Minimalist capsule traveler
+  ctx.save();
+  ctx.translate(bodyPos.x, bodyPos.y);
+  ctx.transform(1, 0, player.leanX, 1, 0, 0);
+
+  const grad = ctx.createLinearGradient(-12, -34, 12, 0);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(1, '#c8d6f0');
+  ctx.fillStyle = grad;
+
+  ctx.beginPath();
+  ctx.roundRect(-12, -34, 24, 34, [12, 12, 8, 8]);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(20, 32, 48, 0.25)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Visor & glowing cyan eyes
+  if (player.facingY > -0.65) {
+    const lookX = player.facingX * 4.2;
+    const lookY = player.facingY * 2.1;
+
+    ctx.fillStyle = '#1b2234';
+    ctx.beginPath();
+    ctx.roundRect(-7 + lookX * 0.8, -23 + lookY, 14, 6, 3);
+    ctx.fill();
+
+    ctx.fillStyle = '#7df9ff';
+    ctx.beginPath();
+    ctx.arc(-3 + lookX, -20 + lookY, 1.5, 0, Math.PI * 2);
+    ctx.arc(3 + lookX, -20 + lookY, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Extraction progress bar above character
+  if (extraction.active) {
+    const barW = 46;
+    const barH = 7;
+    const bx = bodyPos.x - barW * 0.5;
+    const by = bodyPos.y - 48;
+
+    ctx.fillStyle = 'rgba(12, 18, 14, 0.85)';
+    ctx.beginPath();
+    ctx.roundRect(bx - 1, by - 1, barW + 2, barH + 2, 4);
+    ctx.fill();
+
+    ctx.fillStyle = '#7df9ff';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, barW * Math.min(1, extraction.progress), barH, 3);
+    ctx.fill();
+  }
+}

@@ -1,0 +1,36 @@
+meadow/
+├── index.html
+├── ARCHITECTURE.md
+└── src/
+    ├── config.js
+    ├── main.js
+    ├── data/
+    │   ├── items.js
+    │   └── recipes.js
+    ├── engine/
+    │   ├── Camera.js
+    │   ├── Collision.js
+    │   ├── GameLoop.js
+    │   └── Input.js
+    ├── entities/
+    │   ├── Fish.js
+    │   └── Player.js
+    ├── graphics/
+    │   ├── InteriorRenderer.js
+    │   ├── PlayerRenderer.js
+    │   └── WorldRenderer.js
+    ├── systems/
+    │   ├── ExtractionSystem.js
+    │   ├── InteractionSystem.js
+    │   ├── InventorySystem.js
+    │   └── SaveSystem.js
+    ├── ui/
+    │   ├── CraftingUI.js
+    │   ├── HudUI.js
+    │   ├── InventoryUI.js
+    │   ├── PromptUI.js
+    │   └── StartMenuUI.js
+    └── world/
+        ├── CollisionMap.js
+        ├── WorldGenerator.js
+        └── WorldState.js
