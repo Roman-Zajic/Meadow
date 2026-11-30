@@ -66,6 +66,7 @@ const starterToolRecipes = [
 const toolRecipes = [
   ...TOOLS_BY_SKILL.mining.slice(1).map((tool) => {
     const prevTier = tool.toolTier - 1;
+    const prevTool = TOOLS_BY_SKILL.mining[prevTier - 1];
     const prevTimber = TIMBER_TIERS[prevTier - 1];
     const prevBlock = BLOCK_TIERS[prevTier - 1];
     return {
@@ -76,6 +77,7 @@ const toolRecipes = [
       reqSkill: { id: 'mining', level: tool.unlockLevel },
       xp: Math.round((STONE_TIERS[tool.toolTier - 1]?.xp ?? 35) * 1.5),
       ingredients: [
+        { id: prevTool.id, count: 1 },
         { category: 'timber', minTier: prevTier, name: `${prevTimber.name.replace(/ Timber$/, '')}+ Timber`, count: 2 },
         { category: 'block', minTier: prevTier, name: `${prevBlock.name.replace(/ Block$/, '')}+ Block`, count: 2 }
       ]
@@ -83,6 +85,7 @@ const toolRecipes = [
   }),
   ...TOOLS_BY_SKILL.woodcutting.slice(1).map((tool) => {
     const prevTier = tool.toolTier - 1;
+    const prevTool = TOOLS_BY_SKILL.woodcutting[prevTier - 1];
     const prevTimber = TIMBER_TIERS[prevTier - 1];
     const prevBlock = BLOCK_TIERS[prevTier - 1];
     return {
@@ -93,6 +96,7 @@ const toolRecipes = [
       reqSkill: { id: 'woodcutting', level: tool.unlockLevel },
       xp: Math.round((WOOD_TIERS[tool.toolTier - 1]?.xp ?? 35) * 1.5),
       ingredients: [
+        { id: prevTool.id, count: 1 },
         { category: 'timber', minTier: prevTier, name: `${prevTimber.name.replace(/ Timber$/, '')}+ Timber`, count: 2 },
         { category: 'block', minTier: prevTier, name: `${prevBlock.name.replace(/ Block$/, '')}+ Block`, count: 2 }
       ]
@@ -100,6 +104,7 @@ const toolRecipes = [
   }),
   ...TOOLS_BY_SKILL.fishing.slice(1).map((tool) => {
     const prevTier = tool.toolTier - 1;
+    const prevTool = TOOLS_BY_SKILL.fishing[prevTier - 1];
     const prevTimber = TIMBER_TIERS[prevTier - 1];
     const prevFish = FISH_TIERS[prevTier - 1];
     return {
@@ -110,6 +115,7 @@ const toolRecipes = [
       reqSkill: { id: 'fishing', level: tool.unlockLevel },
       xp: Math.round((FISH_TIERS[tool.toolTier - 1]?.xp ?? 35) * 1.5),
       ingredients: [
+        { id: prevTool.id, count: 1 },
         { category: 'timber', minTier: prevTier, name: `${prevTimber.name.replace(/ Timber$/, '')}+ Timber`, count: 2 },
         { category: 'fish', minTier: prevTier, name: `${prevFish.name}+`, count: 2 }
       ]

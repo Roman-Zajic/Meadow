@@ -2,7 +2,9 @@ import { ITEMS, TOOLS_BY_SKILL } from '../data/items.js';
 import { SKILL_ORDER } from '../data/skills.js';
 import { addItem, getInventoryCapacity, resizeInventory } from './InventorySystem.js';
 
-export const PERM_LEVEL_COST = 1;
+export function getPermLevelCost(currentPerm = 0) {
+  return currentPerm + 1;
+}
 
 export const BONUS_CHANCE_PERKS = [
   { id: 'bonus_5',   pct: 5,   cost: 2 },
@@ -78,8 +80,8 @@ export function hasUnspentMasteryPoints(state) {
 export function getRoundMasteryGain(state) {
   const gains = {};
   for (const k of SKILL_ORDER) {
-    const normalLevel = state.skills?.[k]?.level ?? 1;
-    gains[k] = Math.floor(normalLevel / 10);
+    const effectiveLevel = getEffectiveSkillLevel(state, k);
+    gains[k] = Math.floor(effectiveLevel / 10);
   }
   return gains;
 }
@@ -96,11 +98,13 @@ export function grantRoundMasteryPoints(state) {
 
 export function buyPermLevel(state, skillId) {
   if (!state.mastery) state.mastery = createInitialMastery();
-  if ((state.mastery.points[skillId] ?? 0) < PERM_LEVEL_COST) {
+  const currentPerm = state.mastery.permLevels[skillId] ?? 0;
+  const cost = getPermLevelCost(currentPerm);
+  if ((state.mastery.points[skillId] ?? 0) < cost) {
     return { ok: false, reason: 'points' };
   }
-  state.mastery.points[skillId] -= PERM_LEVEL_COST;
-  state.mastery.permLevels[skillId] += 1;
+  state.mastery.points[skillId] -= cost;
+  state.mastery.permLevels[skillId] = currentPerm + 1;
   return { ok: true, newPerm: state.mastery.permLevels[skillId] };
 }
 

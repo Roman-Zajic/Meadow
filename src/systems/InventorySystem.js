@@ -214,14 +214,35 @@ export function getAllResourceSources(state) {
   const containers = state.tentObjects
     .filter((obj) => Array.isArray(obj.container))
     .map((obj) => obj.container);
-  return [state.inventory, ...containers];
+  const sources = [state.inventory, ...containers];
+  sources.equipment = state.equipment;
+  return sources;
+}
+
+function resolveIngredientSpec(ing) {
+  if (ing.category) {
+    return { category: ing.category, minTier: ing.minTier || 1, count: ing.count };
+  }
+  const def = ITEMS[ing.id];
+  if (def?.category && def?.tier) {
+    return { category: def.category, minTier: def.tier, count: ing.count };
+  }
+  return { id: ing.id, count: ing.count };
 }
 
 export function countIngredientAcrossSources(sources, ing) {
-  if (ing.category) {
-    return sources.reduce((total, grid) => total + countByCategory(grid, ing.category, ing.minTier || 1), 0);
+  const spec = resolveIngredientSpec(ing);
+  if (spec.category) {
+    return sources.reduce((total, grid) => total + countByCategory(grid, spec.category, spec.minTier), 0);
   }
-  return sources.reduce((total, grid) => total + countItem(grid, ing.id), 0);
+  let total = sources.reduce((sum, grid) => sum + countItem(grid, spec.id), 0);
+  if (sources.equipment) {
+    for (const hand of ['rightHand', 'leftHand']) {
+      const slot = sources.equipment[hand];
+      if (slot && slot.id === spec.id) total += slot.count || 1;
+    }
+  }
+  return total;
 }
 
 export function canCraftFromSources(sources, ingredients) {
@@ -229,13 +250,14 @@ export function canCraftFromSources(sources, ingredients) {
 }
 
 export function consumeIngredientFromSources(sources, ing) {
-  let remaining = ing.count;
+  const spec = resolveIngredientSpec(ing);
+  let remaining = spec.count;
 
-  if (!ing.category) {
+  if (!spec.category) {
     for (const grid of sources) {
       for (let i = 0; i < grid.length && remaining > 0; i++) {
         const slot = grid[i];
-        if (slot && slot.id === ing.id) {
+        if (slot && slot.id === spec.id) {
           const take = Math.min(slot.count, remaining);
           slot.count -= take;
           remaining -= take;
@@ -243,16 +265,27 @@ export function consumeIngredientFromSources(sources, ing) {
         }
       }
     }
+    if (remaining > 0 && sources.equipment) {
+      for (const hand of ['rightHand', 'leftHand']) {
+        if (remaining <= 0) break;
+        const slot = sources.equipment[hand];
+        if (slot && slot.id === spec.id) {
+          sources.equipment[hand] = null;
+          remaining -= 1;
+        }
+      }
+    }
     return remaining === 0;
   }
 
-  const startTier = ing.minTier || 1;
+  // Consume from inventory first, then containers; within each source take lowest eligible tier first
+  const startTier = spec.minTier || 1;
   for (const grid of sources) {
     for (let tier = startTier; tier <= 10 && remaining > 0; tier++) {
       for (let i = 0; i < grid.length && remaining > 0; i++) {
         const slot = grid[i];
         const def = slot ? ITEMS[slot.id] : null;
-        if (def && def.category === ing.category && def.tier === tier) {
+        if (def && def.category === spec.category && def.tier === tier) {
           const take = Math.min(slot.count, remaining);
           slot.count -= take;
           remaining -= take;
@@ -282,19 +315,51 @@ export function craftRecipe(state, recipe) {
   if (!canCraftFromSources(sources, recipe.ingredients)) return { ok: false, reason: 'missing' };
 
   const simSources = sources.map((grid) => grid.map((s) => (s ? { ...s } : null)));
+  simSources.equipment = state.equipment
+    ? {
+        rightHand: state.equipment.rightHand ? { ...state.equipment.rightHand } : null,
+        leftHand: state.equipment.leftHand ? { ...state.equipment.leftHand } : null
+      }
+    : null;
+
+  const hadRight = Boolean(simSources.equipment?.rightHand);
+  const hadLeft = Boolean(simSources.equipment?.leftHand);
+
   for (const ing of recipe.ingredients) {
     consumeIngredientFromSources(simSources, ing);
   }
-  if (!addItem(simSources[0], recipe.output, recipe.count, false)) {
+
+  const itemDef = ITEMS[recipe.output];
+  let simReplacedHand = false;
+  if (itemDef?.toolSkill && simSources.equipment) {
+    if ((hadRight && !simSources.equipment.rightHand) || (hadLeft && !simSources.equipment.leftHand)) {
+      simReplacedHand = true;
+    }
+  }
+
+  if (!simReplacedHand && !addItem(simSources[0], recipe.output, recipe.count, false)) {
     return { ok: false, reason: 'full' };
   }
+
+  const realHadRight = Boolean(state.equipment?.rightHand);
+  const realHadLeft = Boolean(state.equipment?.leftHand);
 
   for (const ing of recipe.ingredients) {
     consumeIngredientFromSources(sources, ing);
   }
-  addItem(state.inventory, recipe.output, recipe.count, false);
 
-  const itemDef = ITEMS[recipe.output];
+  let targetHand = null;
+  if (itemDef?.toolSkill && state.equipment) {
+    if (realHadRight && !state.equipment.rightHand) targetHand = 'rightHand';
+    else if (realHadLeft && !state.equipment.leftHand) targetHand = 'leftHand';
+  }
+
+  if (targetHand) {
+    state.equipment[targetHand] = { id: recipe.output, count: 1 };
+  } else {
+    addItem(state.inventory, recipe.output, recipe.count, false);
+  }
+
   const xp = recipe.xp || 0;
   const xpSkills = recipe.xpSkills ||
     (recipe.reqSkill?.id ? [recipe.reqSkill.id] : (itemDef?.toolSkill ? [itemDef.toolSkill] : []));

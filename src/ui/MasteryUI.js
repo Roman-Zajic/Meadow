@@ -1,7 +1,8 @@
 import { ITEMS, TOOLS_BY_SKILL, BACKPACK_TIERS, renderItemSvg } from '../data/items.js';
 import { SKILLS, SKILL_ORDER } from '../data/skills.js';
 import {
-  PERM_LEVEL_COST,
+  getPermLevelCost,
+  getEffectiveSkillLevel,
   BONUS_CHANCE_PERKS,
   getStartToolCost,
   getStartBagCost,
@@ -80,10 +81,12 @@ export class MasteryUI {
 
     const gains = getRoundMasteryGain(this.state);
     this.endRoundSummaryEl.innerHTML = SKILL_ORDER.map((k) => {
-      const lvl = this.state.skills?.[k]?.level ?? 1;
+      const effective = getEffectiveSkillLevel(this.state, k);
+      const perm = this.state.mastery?.permLevels?.[k] ?? 0;
+      const permTag = perm > 0 ? ` (+${perm})` : '';
       return `
         <div class="skill-stat-row">
-          <span>${SKILLS[k].name} (Lv. ${lvl})</span>
+          <span>${SKILLS[k].name} (Lv. ${effective}${permTag})</span>
           <span class="req-ok">+${gains[k]} Mastery pt${gains[k] === 1 ? '' : 's'}</span>
         </div>
       `;
@@ -184,20 +187,20 @@ export class MasteryUI {
     const m = this.state.mastery;
     const skillName = SKILLS[skillId].name;
     const currPerm = m.permLevels[skillId] ?? 0;
+    const permCost = getPermLevelCost(currPerm);
     const currToolTier = m.startTools[skillId] || 1;
     const tools = (TOOLS_BY_SKILL[skillId] || []).slice(1);
     let renderedAny = false;
 
     if (this.filterMode === 'available') {
-      // 1. Permanent Level (repeatable)
       renderedAny = true;
       this.appendSectionTitle('Permanent Level');
       this.listEl.appendChild(this.createRow({
         title: `+1 Permanent ${skillName} Level`,
         subtitle: `Current bonus: +${currPerm}`,
-        costText: `<span class="${pts >= PERM_LEVEL_COST ? 'req-ok' : 'req-miss'}">${PERM_LEVEL_COST} pt</span>`,
+        costText: `<span class="${pts >= permCost ? 'req-ok' : 'req-miss'}">${permCost} pt${permCost === 1 ? '' : 's'}</span>`,
         btnLabel: 'Invest',
-        disabled: pts < PERM_LEVEL_COST,
+        disabled: pts < permCost,
         onClick: () => {
           const res = buyPermLevel(this.state, skillId);
           if (res.ok) {
@@ -208,7 +211,6 @@ export class MasteryUI {
         }
       }));
 
-      // 2. Unpurchased Bonus Resource Chances
       const availPerks = BONUS_CHANCE_PERKS.filter((p) => !m.bonusChances[skillId]?.[p.id]);
       if (availPerks.length > 0) {
         this.appendSectionTitle(`Extra Resource Chance (Current: +${getBonusResourceChance(this.state, skillId)}%)`);
@@ -231,7 +233,6 @@ export class MasteryUI {
         }
       }
 
-      // 3. Unpurchased Starting Tool Qualities
       const availTools = tools.filter((t) => t.toolTier > currToolTier);
       if (availTools.length > 0) {
         this.appendSectionTitle('Starting Tool Quality');
@@ -261,7 +262,6 @@ export class MasteryUI {
         }
       }
     } else {
-      // Purchased tab
       if (currPerm > 0) {
         renderedAny = true;
         this.appendSectionTitle('Permanent Level');

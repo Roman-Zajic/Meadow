@@ -6,6 +6,20 @@ export function findClosestInteractable(state) {
     return null;
   }
 
+  if (state.extraction.active && state.extraction.targetRef) {
+    const ext = state.extraction;
+    const locked = {
+      type: ext.targetType,
+      ref: ext.targetRef,
+      label: '',
+      x: ext.x,
+      y: ext.y,
+      range: 1.5
+    };
+    state.highlightedTarget = locked;
+    return locked;
+  }
+
   const p = state.player;
   const candidates = [];
 
