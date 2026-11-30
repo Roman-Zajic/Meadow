@@ -1,6 +1,8 @@
 export class HudUI {
-  constructor(onSave, onToggleArrange, onToggleInv, onToggleEquip, onToggleSkills, onToggleRank, onToggleChat) {
+  constructor(onSave, onEndRound, onToggleArrange, onToggleInv, onToggleEquip, onToggleSkills, onToggleRank, onToggleChat) {
     this.hudEl = document.getElementById('hud');
+    this.roundTimerPill = document.getElementById('roundTimerPill');
+    this.endRoundBtn = document.getElementById('endRoundBtn');
     this.timerText = document.getElementById('timerText');
     this.saveBtn = document.getElementById('saveBtn');
     this.arrangeBtn = document.getElementById('arrangeBtn');
@@ -11,6 +13,7 @@ export class HudUI {
     this.toggleChatBtn = document.getElementById('toggleChatBtn');
 
     this.saveBtn.addEventListener('click', onSave);
+    this.endRoundBtn.addEventListener('click', onEndRound);
     this.arrangeBtn.addEventListener('click', onToggleArrange);
     this.toggleInvBtn.addEventListener('click', onToggleInv);
     this.toggleEquipBtn.addEventListener('click', onToggleEquip);
@@ -37,9 +40,16 @@ export class HudUI {
     this.arrangeBtn.textContent = state.arrange.active ? 'Done Arranging (B)' : 'Arrange Tent (B)';
 
     const rem = Math.max(0, state.roundEndsAt - Date.now());
-    const totalSec = Math.floor(rem / 1000);
-    const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
-    const secs = String(totalSec % 60).padStart(2, '0');
-    this.timerText.textContent = `${mins}:${secs}`;
+    if (rem <= 0) {
+      this.roundTimerPill.style.display = 'none';
+      this.endRoundBtn.style.display = 'flex';
+    } else {
+      this.roundTimerPill.style.display = 'flex';
+      this.endRoundBtn.style.display = 'none';
+      const totalSec = Math.floor(rem / 1000);
+      const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      const secs = String(totalSec % 60).padStart(2, '0');
+      this.timerText.textContent = `${mins}:${secs}`;
+    }
   }
 }

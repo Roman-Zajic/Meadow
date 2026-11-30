@@ -1,6 +1,7 @@
 import { ITEMS, renderItemSvg } from '../data/items.js';
 import { RECIPES } from '../data/recipes.js';
 import { SKILLS } from '../data/skills.js';
+import { getEffectiveSkillLevel } from '../systems/MasterySystem.js';
 import {
   getAllResourceSources,
   countIngredientAcrossSources,
@@ -112,7 +113,7 @@ export class CraftingUI {
     const reqTable = r.minTableLevel || 1;
     const hasTable = tableLvl >= reqTable;
     const hasSkill = !r.reqSkill ||
-      (this.state.skills?.[r.reqSkill.id]?.level ?? 1) >= r.reqSkill.level;
+      getEffectiveSkillLevel(this.state, r.reqSkill.id) >= r.reqSkill.level;
 
     const owned = countIngredientAcrossSources(sources, { id: r.output });
 
@@ -210,7 +211,7 @@ export class CraftingUI {
       const reqTable = r.minTableLevel || 1;
       const hasTable = tableLvl >= reqTable;
       const hasSkill = !r.reqSkill ||
-        (this.state.skills?.[r.reqSkill.id]?.level ?? 1) >= r.reqSkill.level;
+        getEffectiveSkillLevel(this.state, r.reqSkill.id) >= r.reqSkill.level;
 
       if (this.filterMode === 'available' && (!hasTable || !hasSkill)) {
         continue;

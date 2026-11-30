@@ -1,4 +1,5 @@
 import { ITEMS, isStackableInInventory, isStackableInContainer } from '../data/items.js';
+import { getEffectiveSkillLevel } from './MasterySystem.js';
 
 export const EQUIPMENT_SLOTS = ['head', 'body', 'legs', 'rightHand', 'leftHand', 'bag1', 'bag2', 'bag3'];
 
@@ -124,6 +125,7 @@ export function equipFromInventory(state, invIdx, targetEquipKey = null) {
   const def = ITEMS[slot.id];
   if (!def || (!def.equipSlot && !def.toolSkill)) return { ok: false, reason: 'invalid' };
 
+  if (!state.equipment) state.equipment = createDefaultEquipment();
   const eq = state.equipment;
   let key = targetEquipKey;
   if (!key) {
@@ -160,7 +162,8 @@ export function equipFromInventory(state, invIdx, targetEquipKey = null) {
 }
 
 export function unequipToInventory(state, equipKey, targetInvIdx = null) {
-  const eqSlot = state.equipment?.[equipKey];
+  if (!state.equipment) state.equipment = createDefaultEquipment();
+  const eqSlot = state.equipment[equipKey];
   if (!eqSlot) return { ok: false, reason: 'empty' };
   const def = ITEMS[eqSlot.id];
 
@@ -232,7 +235,6 @@ export function consumeIngredientFromSources(sources, ing) {
     return remaining === 0;
   }
 
-  // Consume from inventory first, then containers; within each source take lowest eligible tier first
   const startTier = ing.minTier || 1;
   for (const grid of sources) {
     for (let tier = startTier; tier <= 10 && remaining > 0; tier++) {
@@ -261,14 +263,13 @@ export function craftRecipe(state, recipe) {
   }
 
   if (recipe.reqSkill) {
-    const lvl = state.skills?.[recipe.reqSkill.id]?.level ?? 1;
+    const lvl = getEffectiveSkillLevel(state, recipe.reqSkill.id);
     if (lvl < recipe.reqSkill.level) return { ok: false, reason: 'skill' };
   }
 
   const sources = getAllResourceSources(state);
   if (!canCraftFromSources(sources, recipe.ingredients)) return { ok: false, reason: 'missing' };
 
-  // Simulate consumption first so inventory slots freed by crafting count as available space
   const simSources = sources.map((grid) => grid.map((s) => (s ? { ...s } : null)));
   for (const ing of recipe.ingredients) {
     consumeIngredientFromSources(simSources, ing);

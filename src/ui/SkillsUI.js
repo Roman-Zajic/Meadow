@@ -1,6 +1,7 @@
 import { SKILLS, SKILL_ORDER, getSkillUnlocks } from '../data/skills.js';
 import { renderItemSvg } from '../data/items.js';
 import { getSkillProgress } from '../systems/SkillsSystem.js';
+import { getEffectiveSkillLevel, getTotalPermLevels } from '../systems/MasterySystem.js';
 
 export class SkillsUI {
   constructor(state) {
@@ -35,12 +36,15 @@ export class SkillsUI {
   renderCorner() {
     this.listEl.innerHTML = '';
     let totalLevel = 0;
+    const totalPerm = getTotalPermLevels(this.state);
     let bestProg = { level: 0, percent: 0 };
 
     for (const skillId of SKILL_ORDER) {
       const def = SKILLS[skillId];
       const prog = getSkillProgress(this.state.skills[skillId]);
-      totalLevel += prog.level;
+      const perm = this.state.mastery?.permLevels?.[skillId] ?? 0;
+      const effective = prog.level + perm;
+      totalLevel += effective;
 
       if (
         prog.level > bestProg.level ||
@@ -49,12 +53,13 @@ export class SkillsUI {
         bestProg = prog;
       }
 
+      const permTag = perm > 0 ? ` <span class="muted">(+${perm})</span>` : '';
       const row = document.createElement('div');
       row.className = 'skill-row';
       row.innerHTML = `
         <div class="skill-top">
           <span>${def.name}</span>
-          <span class="skill-lvl">Lv. ${prog.level}</span>
+          <span class="skill-lvl">Lv. ${effective}${permTag}</span>
         </div>
         <div class="xp-track">
           <div class="xp-fill" style="width:${prog.percent}%"></div>
@@ -64,12 +69,13 @@ export class SkillsUI {
       this.listEl.appendChild(row);
     }
 
+    const totalPermTag = totalPerm > 0 ? ` <span class="muted">(+${totalPerm})</span>` : '';
     const totalRow = document.createElement('div');
     totalRow.className = 'skill-row total-row';
     totalRow.innerHTML = `
       <div class="skill-top">
         <span>Total Level</span>
-        <span class="skill-lvl">Lv. ${totalLevel}</span>
+        <span class="skill-lvl">Lv. ${totalLevel}${totalPermTag}</span>
       </div>
       <div class="xp-track">
         <div class="xp-fill" style="width:${bestProg.percent}%"></div>
@@ -101,20 +107,23 @@ export class SkillsUI {
   renderSkillModal(skillId) {
     const def = SKILLS[skillId];
     const prog = getSkillProgress(this.state.skills[skillId]);
+    const perm = this.state.mastery?.permLevels?.[skillId] ?? 0;
+    const effective = getEffectiveSkillLevel(this.state, skillId);
     const unlocks = getSkillUnlocks(skillId);
 
-    this.titleEl.textContent = `${def.name} · Level ${prog.level}`;
+    this.titleEl.textContent = `${def.name} · Level ${effective}${perm > 0 ? ` (+${perm})` : ''}`;
 
     const xpSummary = prog.isMax
-      ? `<div class="skill-stat-row"><span>Status</span><span class="req-ok">Max Level Reached</span></div>`
+      ? `<div class="skill-stat-row"><span>Status</span><span class="req-ok">Max Round Level</span></div>`
       : `
+        <div class="skill-stat-row"><span>Round Level</span><span>${prog.level}${perm > 0 ? ` + ${perm} Perm` : ''}</span></div>
         <div class="skill-stat-row"><span>Current EXP</span><span>${prog.currentXp} / ${prog.requiredXp} XP</span></div>
         <div class="skill-stat-row"><span>EXP to Next Level</span><span>${prog.remainingXp} XP</span></div>
         <div class="skill-stat-row"><span>Progress</span><span class="req-ok">${prog.percent}%</span></div>
       `;
 
     const unlockRowsHtml = unlocks.map((u) => {
-      const unlocked = prog.level >= u.level;
+      const unlocked = effective >= u.level;
       const detailText = u.xp
         ? `+${u.xp} XP`
         : u.isTool

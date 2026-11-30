@@ -8,6 +8,7 @@ import {
   resizeInventory
 } from './InventorySystem.js';
 import { createInitialSkills } from './SkillsSystem.js';
+import { normalizeMastery } from './MasterySystem.js';
 import { createDefaultTentObjects } from '../world/WorldState.js';
 
 function normalizeItemId(rawId) {
@@ -84,6 +85,7 @@ export function buildSavePayload(state) {
     tentSize: state.tentSize,
     tentObjects: state.tentObjects,
     skills: state.skills,
+    mastery: state.mastery,
     roundEndsAt: state.roundEndsAt,
     world: state.world,
     equipment: state.equipment,
@@ -126,6 +128,7 @@ export function applySaveToState(state, data) {
     }
   }
   state.skills = baseSkills;
+  state.mastery = normalizeMastery(data.mastery);
 
   const objs = Array.isArray(data.tentObjects) && data.tentObjects.length > 0
     ? data.tentObjects : createDefaultTentObjects();

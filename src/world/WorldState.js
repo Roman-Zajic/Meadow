@@ -6,6 +6,7 @@ import {
   createDefaultEquipment
 } from '../systems/InventorySystem.js';
 import { createInitialSkills } from '../systems/SkillsSystem.js';
+import { createInitialMastery } from '../systems/MasterySystem.js';
 
 export function createDefaultTentObjects() {
   return [
@@ -28,6 +29,7 @@ export function createInitialState() {
     tentSize: { w: 4, h: 4 },
     tentObjects: createDefaultTentObjects(),
     skills: createInitialSkills(),
+    mastery: createInitialMastery(),
     player: createPlayer(),
     world: null,
     grassDetails: [],

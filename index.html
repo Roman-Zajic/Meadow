@@ -288,7 +288,7 @@
       padding: 14px; min-width: 224px; box-shadow: 0 24px 54px rgba(0,0,0,0.5);
       max-height: 82vh; overflow-y: auto; max-width: 92vw;
     }
-    #craftModal {
+    #craftModal, #masteryModal {
       width: min(460px, 92vw);
       height: min(580px, 84vh);
       flex-direction: column;
@@ -298,20 +298,30 @@
     #craftModal .section-label,
     #craftModal #upgradeBox,
     #craftModal .craft-header-row,
-    #craftModal .craft-skill-tabs {
+    #craftModal .craft-skill-tabs,
+    #masteryModal .modal-head,
+    #masteryModal .craft-skill-tabs,
+    #masteryModal .mastery-points-bar {
       flex-shrink: 0;
     }
-    #craftModal #recipeList {
+    #craftModal #recipeList,
+    #masteryModal #masteryList {
       flex: 1;
       min-height: 0;
       overflow-y: auto;
       width: 100%;
       padding-right: 4px;
     }
+    .mastery-points-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: rgba(125, 249, 255, 0.08); border: 1px solid rgba(125, 249, 255, 0.25);
+      border-radius: 10px; padding: 8px 12px; font-size: 12.5px; margin-bottom: 10px;
+    }
     .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 12px; }
     .close-btn { background: none; border: none; color: rgba(255,255,255,0.6); font-size: 16px; cursor: pointer; }
     .close-btn:hover { color: #fff; }
     .modal-footer { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+    .modal-actions-row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
 
     .section-label {
       font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase;
@@ -434,10 +444,11 @@
 
   <div id="hud">
     <div class="hud-group">
-      <div class="pill">
+      <div class="pill" id="roundTimerPill">
         <span class="muted">Round</span>
         <span id="timerText">60:00</span>
       </div>
+      <button id="endRoundBtn" class="pill active" style="display:none;">End Round</button>
     </div>
 
     <div class="hud-group">
@@ -528,7 +539,7 @@
 
   <div id="toast">Saved</div>
 
-  <!-- Center Modal (Container, Crafting Table, or Skill Details) -->
+  <!-- Center Modal (Container, Crafting Table, Skill Details, End Round, or Mastery) -->
   <div id="modalOverlay">
     <div class="modal-card" id="chestModal" style="display:none;">
       <div class="modal-head">
@@ -571,6 +582,39 @@
         <button class="close-btn" data-close="true">✕</button>
       </div>
       <div class="skill-detail-box" id="skillDetailBody"></div>
+    </div>
+
+    <div class="modal-card" id="endRoundModal" style="display:none;">
+      <div class="modal-head">
+        <span class="panel-title">End Round &amp; Prestige</span>
+        <button class="close-btn" data-close="true">✕</button>
+      </div>
+      <div class="skill-detail-box">
+        <p style="font-size:12.5px; color:rgba(237,245,238,0.82); line-height:1.45;">
+          All current round levels, items, chests, and tent/table upgrades will be reset and the game will start from the beginning.
+          You will earn <strong>1 Mastery Point</strong> per <strong>10 levels</strong> in each skill:
+        </p>
+        <div class="skill-stat-card" id="endRoundSummary"></div>
+        <div class="modal-actions-row">
+          <button class="secondary-btn" id="cancelEndRoundBtn" style="padding:7px 14px;">Cancel</button>
+          <button class="craft-btn" id="confirmEndRoundBtn">Confirm End Round</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-card" id="masteryModal" style="display:none;">
+      <div class="modal-head">
+        <span class="panel-title">Mastery Upgrades</span>
+        <button class="close-btn" data-close="true">✕</button>
+      </div>
+      <div class="rank-tabs craft-skill-tabs" id="masteryTabs">
+        <button class="rank-tab active" data-skill="mining">Mining</button>
+        <button class="rank-tab" data-skill="fishing">Fishing</button>
+        <button class="rank-tab" data-skill="woodcutting">Wood</button>
+        <button class="rank-tab" data-skill="backpack">Bags</button>
+      </div>
+      <div class="mastery-points-bar" id="masteryPointsBar"></div>
+      <div class="recipe-list" id="masteryList"></div>
     </div>
   </div>
 

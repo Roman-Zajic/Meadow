@@ -75,8 +75,9 @@ export class RankingUI {
     const myRankText = myIdx >= 0 ? `#${myIdx + 1} of ${sorted.length}` : 'Unranked';
 
     if (cat === 'total') {
-      const localScore = getTotalScore(this.state.skills);
+      const localScore = getTotalScore(this.state.skills, this.state.mastery?.earned);
       const myLvl = Math.max(localScore.totalLevel, sorted[myIdx]?.totalLevel ?? 0);
+      const myMastery = Math.max(localScore.totalMastery, sorted[myIdx]?.totalMastery ?? 0);
       const myXp = Math.max(localScore.totalXp, sorted[myIdx]?.totalXp ?? 0);
 
       this.myRankEl.innerHTML = `
@@ -85,7 +86,7 @@ export class RankingUI {
           <span class="skill-lvl">${myRankText}</span>
         </div>
         <div class="rank-summary-sub">
-          <span>Total: <strong>Lv. ${myLvl}</strong></span>
+          <span>Total: <strong>Lv. ${myLvl}</strong> · M: ${myMastery}</span>
           <span class="muted">${myXp.toLocaleString()} XP</span>
         </div>
       `;
@@ -93,6 +94,9 @@ export class RankingUI {
       const skillName = SKILLS[cat]?.name || cat;
       const localSkill = this.state.skills[cat] || { level: 1, xp: 0 };
       const remoteSkill = sorted[myIdx]?.skills?.[cat];
+      const localM = this.state.mastery?.earned?.[cat] ?? 0;
+      const remoteM = sorted[myIdx]?.masteryEarned?.[cat] ?? 0;
+      const myM = Math.max(localM, remoteM);
       const myLvl = Math.max(localSkill.level ?? 1, remoteSkill?.level ?? 1);
       const myXp = localSkill.level >= (remoteSkill?.level ?? 1)
         ? (localSkill.xp ?? 0)
@@ -104,7 +108,7 @@ export class RankingUI {
           <span class="skill-lvl">${myRankText}</span>
         </div>
         <div class="rank-summary-sub">
-          <span>${skillName}: <strong>Lv. ${myLvl}</strong></span>
+          <span>${skillName}: <strong>Lv. ${myLvl}</strong> · M: ${myM}</span>
           <span class="muted">${myXp.toLocaleString()} XP</span>
         </div>
       `;
@@ -121,13 +125,14 @@ export class RankingUI {
       let scoreHtml = '';
       if (cat === 'total') {
         scoreHtml = `
-          <span class="skill-lvl">Lv. ${p.totalLevel}</span>
+          <span class="skill-lvl">Lv. ${p.totalLevel} · M: ${p.totalMastery}</span>
           <span class="muted" style="font-size:10px;">${p.totalXp.toLocaleString()} XP</span>
         `;
       } else {
         const s = p.skills?.[cat] || { level: 1, xp: 0 };
+        const m = p.masteryEarned?.[cat] ?? 0;
         scoreHtml = `
-          <span class="skill-lvl">Lv. ${s.level}</span>
+          <span class="skill-lvl">Lv. ${s.level} · M: ${m}</span>
           <span class="muted" style="font-size:10px;">${(s.xp || 0).toLocaleString()} XP</span>
         `;
       }

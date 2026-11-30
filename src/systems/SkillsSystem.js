@@ -63,8 +63,9 @@ export function rollHarvestItem(skillId, level, maxToolTier = Infinity) {
  */
 export function grantSkillXp(state, skillId, amount) {
   const skill = state.skills?.[skillId];
+  const permLevel = state.mastery?.permLevels?.[skillId] ?? 0;
   if (!skill || skill.level >= CONFIG.MAX_SKILL_LEVEL) {
-    return { leveledUp: false, newLevel: skill?.level ?? 1, unlockedItems: [] };
+    return { leveledUp: false, newLevel: (skill?.level ?? 1) + permLevel, unlockedItems: [] };
   }
 
   skill.xp += amount;
@@ -80,8 +81,9 @@ export function grantSkillXp(state, skillId, amount) {
     skill.level += 1;
     leveledUp = true;
 
+    const effective = skill.level + permLevel;
     for (const u of unlocks) {
-      if (u.level === skill.level) unlockedItems.push(u.itemName);
+      if (u.level === effective) unlockedItems.push(u.itemName);
     }
   }
 
@@ -89,5 +91,5 @@ export function grantSkillXp(state, skillId, amount) {
     skill.xp = 0;
   }
 
-  return { leveledUp, newLevel: skill.level, unlockedItems };
+  return { leveledUp, newLevel: skill.level + permLevel, unlockedItems };
 }

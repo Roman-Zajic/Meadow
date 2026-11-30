@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
 import { addItem } from './InventorySystem.js';
 import { grantSkillXp, rollHarvestItem, getBestToolTier } from './SkillsSystem.js';
+import { getEffectiveSkillLevel, getBonusResourceChance } from './MasterySystem.js';
 
 function targetToSkill(targetType) {
   if (targetType === 'stone') return 'mining';
@@ -44,7 +45,7 @@ export function updateExtraction(state, dt, onComplete) {
   ext.progress += dt / ext.duration;
   if (ext.progress >= 1) {
     const skillId = targetToSkill(ext.targetType);
-    const skillLevel = state.skills[skillId]?.level ?? 1;
+    const skillLevel = getEffectiveSkillLevel(state, skillId);
     const toolTier = getBestToolTier(state, skillId);
     if (toolTier < 1) {
       cancelExtraction(state);
@@ -59,9 +60,20 @@ export function updateExtraction(state, dt, onComplete) {
         ext.targetRef.regenTimer = CONFIG.RESOURCE_REGEN_SECONDS || 60;
       }
 
+      const bonusPct = getBonusResourceChance(state, skillId);
+      const extraRolls = Math.floor(bonusPct / 100) + (Math.random() < (bonusPct % 100) / 100 ? 1 : 0);
+      let bonusAdded = 0;
+      for (let i = 0; i < extraRolls; i++) {
+        if (addItem(state.inventory, itemDef.id, 1, false)) {
+          bonusAdded++;
+        } else {
+          break;
+        }
+      }
+
       const xpGain = itemDef.xp ?? (20 + itemDef.tier * 5);
       const levelResult = grantSkillXp(state, skillId, xpGain);
-      onComplete({ itemDef, skillId, xpGain, levelResult });
+      onComplete({ itemDef, count: 1 + bonusAdded, skillId, xpGain, levelResult });
 
       const hasSpace = state.inventory.some((slot) => slot === null);
       if (ext.targetRef.remaining > 0 && hasSpace) {

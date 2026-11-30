@@ -3,14 +3,18 @@ import { SKILLS } from './data/skills.js';
 import { GameLoop } from './engine/GameLoop.js';
 import { Input } from './engine/Input.js';
 import { Camera } from './engine/Camera.js';
-import { isCircleBoxColliding } from './engine/Collision.js';
 import { updatePlayer } from './entities/Player.js';
 import { createFishForPonds } from './entities/Fish.js';
-import { createInitialState } from './world/WorldState.js';
+import { createInitialState, createDefaultTentObjects } from './world/WorldState.js';
 import { generateGrassDetails, generateWorld } from './world/WorldGenerator.js';
 import { getSolidBoxes } from './world/CollisionMap.js';
-import { addItem } from './systems/InventorySystem.js';
-import { getBestToolTier } from './systems/SkillsSystem.js';
+import { addItem, createDefaultEquipment, createDefaultInventory } from './systems/InventorySystem.js';
+import { getBestToolTier, createInitialSkills } from './systems/SkillsSystem.js';
+import {
+  grantRoundMasteryPoints,
+  applyStartingMasteryGear,
+  hasUnspentMasteryPoints
+} from './systems/MasterySystem.js';
 import { findClosestInteractable } from './systems/InteractionSystem.js';
 import { startExtraction, cancelExtraction, updateExtraction, updateResourceRegen } from './systems/ExtractionSystem.js';
 import { getTentDoorTile, isPlacementValid } from './systems/TentLayoutSystem.js';
@@ -30,6 +34,7 @@ import { CraftingUI } from './ui/CraftingUI.js';
 import { SkillsUI } from './ui/SkillsUI.js';
 import { RankingUI } from './ui/RankingUI.js';
 import { ChatUI } from './ui/ChatUI.js';
+import { MasteryUI } from './ui/MasteryUI.js';
 import { StartMenuUI } from './ui/StartMenuUI.js';
 
 const canvas = document.getElementById('game');
@@ -78,6 +83,20 @@ const craftingUI = new CraftingUI(
   (msg) => promptUI.showToast(msg)
 );
 
+const masteryUI = new MasteryUI(
+  state,
+  () => performEndRound(),
+  () => {
+    inventoryUI.render();
+    skillsUI.renderCorner();
+    const payload = saveGame(state);
+    syncPlayerToRepo(state, payload).then(() => {
+      if (rankingUI.isVisible()) rankingUI.refresh();
+    });
+  },
+  (msg) => promptUI.showToast(msg)
+);
+
 function syncHudPanelButtons() {
   hudUI.setPanelStates({
     inv: inventoryUI.isVisible(),
@@ -97,6 +116,12 @@ const hudUI = new HudUI(
     promptUI.showToast(
       synced.ok && isRemoteRepoEnabled() ? 'Saved & Synced!' : 'Saved'
     );
+  },
+  () => {
+    if (!state.started || isModalOpen()) return;
+    input.clear();
+    state.player.target = null;
+    masteryUI.openEndRoundConfirm();
   },
   () => toggleArrangeMode(),
   () => {
@@ -126,6 +151,7 @@ function closeAllModals() {
   inventoryUI.closeContainer();
   craftingUI.close();
   skillsUI.closeModal();
+  masteryUI.close();
 }
 
 function isModalOpen() {
@@ -135,6 +161,55 @@ function isModalOpen() {
 modalOverlay.addEventListener('click', (e) => {
   if (e.target === modalOverlay || e.target.dataset.close) closeAllModals();
 });
+
+// --- Prestige / End Round ---
+function performEndRound() {
+  cancelArrangeMode();
+  cancelExtraction(state);
+  pendingInteract = null;
+  state.player.target = null;
+
+  grantRoundMasteryPoints(state);
+
+  state.location = 'plain';
+  state.roundEndsAt = Date.now() + CONFIG.ROUND_MS;
+  state.tentLevel = 1;
+  state.craftingTableLevel = 1;
+  state.tentSize = { w: 4, h: 4 };
+  state.tentObjects = createDefaultTentObjects();
+  state.skills = createInitialSkills();
+  state.equipment = createDefaultEquipment();
+  state.inventory = createDefaultInventory();
+  applyStartingMasteryGear(state);
+
+  state.player.x = 20.5;
+  state.player.y = 20.5;
+  state.player.vx = 0;
+  state.player.vy = 0;
+  state.tentReturnX = 20.5;
+  state.tentReturnY = 20.5;
+
+  state.world = generateWorld(true);
+  state.grassDetails = generateGrassDetails();
+  state.fish = createFishForPonds(state.world.ponds);
+  camera.follow(state.player.x, state.player.y, 0, true);
+
+  hudUI.update(state);
+  inventoryUI.render();
+  skillsUI.renderCorner();
+
+  const payload = saveGame(state);
+  syncPlayerToRepo(state, payload).then(() => {
+    if (rankingUI.isVisible()) rankingUI.refresh();
+  });
+
+  if (hasUnspentMasteryPoints(state)) {
+    masteryUI.open();
+  } else {
+    closeAllModals();
+  }
+  promptUI.showToast('New Round Started!');
+}
 
 // --- Tent Arrange, Chest Placement & Pick Up ---
 function cancelArrangeMode() {
@@ -463,33 +538,6 @@ canvas.addEventListener('click', (e) => {
   }
 });
 
-// --- Hourly World Regeneration ---
-function checkHourlyRegen() {
-  const now = Date.now();
-  if (now < state.roundEndsAt) return;
-
-  const missed = Math.floor((now - state.roundEndsAt) / CONFIG.ROUND_MS) + 1;
-  state.roundEndsAt += missed * CONFIG.ROUND_MS;
-  state.world = generateWorld(false);
-  state.grassDetails = generateGrassDetails();
-  state.fish = createFishForPonds(state.world.ponds);
-  cancelExtraction(state);
-  pendingInteract = null;
-  state.player.target = null;
-
-  if (state.location === 'tent') {
-    state.tentReturnX = state.world.tent.x + 1;
-    state.tentReturnY = state.world.tent.y + 2.55;
-  } else {
-    const boxes = getSolidBoxes('plain', state.world);
-    if (isCircleBoxColliding(state.player.x, state.player.y, 0.26, boxes)) {
-      state.player.x = state.world.tent.x + 1;
-      state.player.y = state.world.tent.y + 2.55;
-    }
-  }
-  promptUI.showToast('New Hour — World Regenerated!');
-}
-
 // --- Interactions ---
 function triggerInteraction() {
   if (!state.started || isModalOpen() || state.extraction.active || state.arrange.active) return;
@@ -519,7 +567,9 @@ function triggerInteraction() {
     camera.follow(state.player.x, state.player.y, 0, true);
     inventoryUI.render();
   } else if (target.type === 'bed') {
-    promptUI.showToast('You rested on the bed.');
+    input.clear();
+    state.player.target = null;
+    masteryUI.open();
   } else if (target.type === 'container') {
     input.clear();
     state.player.target = null;
@@ -563,7 +613,6 @@ function enterWorldAfterAuth() {
   state.grassDetails = generateGrassDetails();
   if (!state.world) state.world = generateWorld(true);
   state.fish = createFishForPonds(state.world.ponds);
-  checkHourlyRegen();
   state.started = true;
   camera.follow(
     state.location === 'tent' ? state.tentSize.w * 0.5 : state.player.x,
@@ -571,6 +620,7 @@ function enterWorldAfterAuth() {
     0, true
   );
   hudUI.show();
+  hudUI.update(state);
   inventoryUI.setVisible(true);
   inventoryUI.setEquipVisible(window.innerWidth > 680);
   skillsUI.setVisible(true);
@@ -626,7 +676,6 @@ function update(dt) {
   if (state.fadeAlpha > 0) state.fadeAlpha = Math.max(0, state.fadeAlpha - dt * 2.8);
   if (!state.started) return;
 
-  checkHourlyRegen();
   updateResourceRegen(state.world, dt);
 
   hudTick += dt;
@@ -665,7 +714,7 @@ function update(dt) {
     }
   }
 
-  updateExtraction(state, dt, ({ itemDef, skillId, xpGain, levelResult }) => {
+  updateExtraction(state, dt, ({ itemDef, count, skillId, xpGain, levelResult }) => {
     inventoryUI.render();
     skillsUI.renderCorner();
 
@@ -686,7 +735,7 @@ function update(dt) {
     } else if (levelResult.leveledUp) {
       promptUI.showToast(`${SKILLS[skillId].name} reached Level ${levelResult.newLevel}!`);
     } else {
-      promptUI.showToast(`+1 ${itemDef.name} (+${xpGain} XP)`);
+      promptUI.showToast(`+${count || 1} ${itemDef.name} (+${xpGain} XP)`);
     }
   });
 

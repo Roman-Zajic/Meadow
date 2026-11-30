@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js';
-import { xpForNextLevel } from '../data/skills.js';
+import { xpForNextLevel, SKILL_ORDER } from '../data/skills.js';
 import { createInitialSkills } from './SkillsSystem.js';
 import { buildSavePayload } from './SaveSystem.js';
 
@@ -31,18 +31,21 @@ export function validateCredentials(name, password) {
   return null;
 }
 
-export function getTotalScore(skills) {
+export function getTotalScore(skills, masteryEarned = null) {
   let totalLevel = 0;
   let totalXp = 0;
-  for (const s of Object.values(skills || {})) {
+  let totalMastery = 0;
+  for (const k of SKILL_ORDER) {
+    const s = skills?.[k];
     const lvl = s?.level ?? 1;
     totalLevel += lvl;
     totalXp += s?.xp ?? 0;
     for (let l = 1; l < lvl; l++) {
       totalXp += xpForNextLevel(l);
     }
+    totalMastery += masteryEarned?.[k] ?? 0;
   }
-  return { totalLevel, totalXp };
+  return { totalLevel, totalXp, totalMastery };
 }
 
 async function hashPassword(charKey, password) {
@@ -118,13 +121,16 @@ export async function registerCharacter(name, password) {
 
     const passHash = await hashPassword(key, password);
     const skills = createInitialSkills();
-    const { totalLevel, totalXp } = getTotalScore(skills);
+    const masteryEarned = { woodcutting: 0, mining: 0, fishing: 0 };
+    const { totalLevel, totalXp, totalMastery } = getTotalScore(skills, masteryEarned);
 
     const record = {
       name: name.trim(),
       passHash,
       skills,
+      masteryEarned,
       totalLevel,
+      totalMastery,
       totalXp,
       saveData: null,
       updatedAt: Date.now()
@@ -171,12 +177,15 @@ export async function loginCharacter(name, password) {
 
 export async function syncPlayerToRepo(state, saveData = null) {
   if (!state.account) return { ok: false };
-  const { totalLevel, totalXp } = getTotalScore(state.skills);
+  const masteryEarned = state.mastery?.earned || { woodcutting: 0, mining: 0, fishing: 0 };
+  const { totalLevel, totalXp, totalMastery } = getTotalScore(state.skills, masteryEarned);
   const record = {
     name: state.account.name,
     passHash: state.account.passHash,
     skills: state.skills,
+    masteryEarned,
     totalLevel,
+    totalMastery,
     totalXp,
     saveData: saveData || buildSavePayload(state),
     updatedAt: Date.now()
@@ -197,12 +206,17 @@ export async function fetchAllPlayers() {
       .filter(([, p]) => p && p.name)
       .map(([key, p]) => {
         const skills = p.skills || {};
-        const computed = getTotalScore(skills);
+        const masteryEarned = p.masteryEarned || p.saveData?.mastery?.earned || {
+          woodcutting: 0, mining: 0, fishing: 0
+        };
+        const computed = getTotalScore(skills, masteryEarned);
         return {
           key,
           name: p.name,
           skills,
+          masteryEarned,
           totalLevel: computed.totalLevel,
+          totalMastery: computed.totalMastery,
           totalXp: computed.totalXp
         };
       });
@@ -215,10 +229,16 @@ export async function fetchAllPlayers() {
 export function sortPlayersByCategory(players, category = 'total') {
   return [...players].sort((a, b) => {
     if (category === 'total') {
-      return (b.totalLevel - a.totalLevel) || (b.totalXp - a.totalXp);
+      const scoreA = a.totalMastery * 10 + a.totalLevel;
+      const scoreB = b.totalMastery * 10 + b.totalLevel;
+      return (scoreB - scoreA) || (b.totalXp - a.totalXp);
     }
     const sa = a.skills?.[category] || { level: 1, xp: 0 };
     const sb = b.skills?.[category] || { level: 1, xp: 0 };
-    return (sb.level - sa.level) || (sb.xp - sa.xp) || (b.totalLevel - a.totalLevel);
+    const ma = a.masteryEarned?.[category] ?? 0;
+    const mb = b.masteryEarned?.[category] ?? 0;
+    const scoreA = mb * 10 + sb.level;
+    const scoreB = ma * 10 + sa.level;
+    return (scoreA - scoreB) || (sb.xp - sa.xp) || (b.totalLevel - a.totalLevel);
   });
 }
