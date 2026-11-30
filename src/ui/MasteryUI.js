@@ -29,8 +29,18 @@ export class MasteryUI {
     this.masteryModal = document.getElementById('masteryModal');
     this.pointsBarEl = document.getElementById('masteryPointsBar');
     this.listEl = document.getElementById('masteryList');
+    this.filterTabs = Array.from(document.querySelectorAll('#masteryFilterTabs .rank-tab'));
     this.tabs = Array.from(document.querySelectorAll('#masteryTabs .rank-tab'));
+    this.filterMode = 'available';
     this.activeTab = 'mining';
+
+    for (const btn of this.filterTabs) {
+      btn.addEventListener('click', () => {
+        this.filterMode = btn.dataset.filter;
+        this.updateFilterTabs();
+        this.render();
+      });
+    }
 
     for (const btn of this.tabs) {
       btn.addEventListener('click', () => {
@@ -49,6 +59,12 @@ export class MasteryUI {
       this.close();
       this.modalOverlay.classList.remove('visible');
     });
+  }
+
+  updateFilterTabs() {
+    for (const btn of this.filterTabs) {
+      btn.classList.toggle('active', btn.dataset.filter === this.filterMode);
+    }
   }
 
   updateTabs() {
@@ -78,6 +94,7 @@ export class MasteryUI {
     this.endRoundModal.style.display = 'none';
     this.masteryModal.style.display = 'flex';
     this.modalOverlay.classList.add('visible');
+    this.updateFilterTabs();
     this.updateTabs();
     this.render();
   }
@@ -128,6 +145,13 @@ export class MasteryUI {
     return row;
   }
 
+  appendSectionTitle(text) {
+    const el = document.createElement('div');
+    el.className = 'craft-quality-title';
+    el.textContent = text;
+    this.listEl.appendChild(el);
+  }
+
   render() {
     const m = this.state.mastery;
     const pts = m?.points || { woodcutting: 0, mining: 0, fishing: 0 };
@@ -159,126 +183,186 @@ export class MasteryUI {
   renderSkillTab(skillId, pts) {
     const m = this.state.mastery;
     const skillName = SKILLS[skillId].name;
-
-    // 1. Permanent Level
-    const permSec = document.createElement('div');
-    permSec.className = 'craft-quality-title';
-    permSec.textContent = 'Permanent Level';
-    this.listEl.appendChild(permSec);
-
     const currPerm = m.permLevels[skillId] ?? 0;
-    this.listEl.appendChild(this.createRow({
-      title: `+1 Permanent ${skillName} Level`,
-      subtitle: `Current bonus: +${currPerm}`,
-      costText: `<span class="${pts >= PERM_LEVEL_COST ? 'req-ok' : 'req-miss'}">${PERM_LEVEL_COST} pt</span>`,
-      btnLabel: 'Invest',
-      disabled: pts < PERM_LEVEL_COST,
-      onClick: () => {
-        const res = buyPermLevel(this.state, skillId);
-        if (res.ok) {
-          this.render();
-          this.onUpgraded();
-          this.onNotify(`${skillName} Permanent Level is now +${res.newPerm}!`);
+    const currToolTier = m.startTools[skillId] || 1;
+    const tools = (TOOLS_BY_SKILL[skillId] || []).slice(1);
+    let renderedAny = false;
+
+    if (this.filterMode === 'available') {
+      // 1. Permanent Level (repeatable)
+      renderedAny = true;
+      this.appendSectionTitle('Permanent Level');
+      this.listEl.appendChild(this.createRow({
+        title: `+1 Permanent ${skillName} Level`,
+        subtitle: `Current bonus: +${currPerm}`,
+        costText: `<span class="${pts >= PERM_LEVEL_COST ? 'req-ok' : 'req-miss'}">${PERM_LEVEL_COST} pt</span>`,
+        btnLabel: 'Invest',
+        disabled: pts < PERM_LEVEL_COST,
+        onClick: () => {
+          const res = buyPermLevel(this.state, skillId);
+          if (res.ok) {
+            this.render();
+            this.onUpgraded();
+            this.onNotify(`${skillName} Permanent Level is now +${res.newPerm}!`);
+          }
+        }
+      }));
+
+      // 2. Unpurchased Bonus Resource Chances
+      const availPerks = BONUS_CHANCE_PERKS.filter((p) => !m.bonusChances[skillId]?.[p.id]);
+      if (availPerks.length > 0) {
+        this.appendSectionTitle(`Extra Resource Chance (Current: +${getBonusResourceChance(this.state, skillId)}%)`);
+        for (const perk of availPerks) {
+          this.listEl.appendChild(this.createRow({
+            title: `+${perk.pct}% Extra Resource Chance`,
+            subtitle: `${skillName} harvest bonus`,
+            costText: `<span class="${pts >= perk.cost ? 'req-ok' : 'req-miss'}">${perk.cost} pts</span>`,
+            btnLabel: 'Unlock',
+            disabled: pts < perk.cost,
+            onClick: () => {
+              const res = buyBonusChance(this.state, skillId, perk.id);
+              if (res.ok) {
+                this.render();
+                this.onUpgraded();
+                this.onNotify(`Unlocked +${perk.pct}% ${skillName} resource chance!`);
+              }
+            }
+          }));
         }
       }
-    }));
 
-    // 2. Additional Resource Chance
-    const bonusSec = document.createElement('div');
-    bonusSec.className = 'craft-quality-title';
-    bonusSec.textContent = `Extra Resource Chance (Total: +${getBonusResourceChance(this.state, skillId)}%)`;
-    this.listEl.appendChild(bonusSec);
+      // 3. Unpurchased Starting Tool Qualities
+      const availTools = tools.filter((t) => t.toolTier > currToolTier);
+      if (availTools.length > 0) {
+        this.appendSectionTitle('Starting Tool Quality');
+        for (const tool of availTools) {
+          const tier = tool.toolTier;
+          const isNext = tier === currToolTier + 1;
+          const cost = getStartToolCost(tier);
 
-    for (const perk of BONUS_CHANCE_PERKS) {
-      const owned = Boolean(m.bonusChances[skillId]?.[perk.id]);
-      this.listEl.appendChild(this.createRow({
-        title: `+${perk.pct}% Extra Resource Chance`,
-        subtitle: `${skillName} harvest bonus`,
-        costText: owned ? '' : `<span class="${pts >= perk.cost ? 'req-ok' : 'req-miss'}">${perk.cost} pts</span>`,
-        btnLabel: owned ? null : 'Unlock',
-        disabled: pts < perk.cost,
-        statusText: owned ? 'Owned' : '',
-        statusClass: 'req-ok',
-        onClick: () => {
-          const res = buyBonusChance(this.state, skillId, perk.id);
-          if (res.ok) {
-            this.render();
-            this.onUpgraded();
-            this.onNotify(`Unlocked +${perk.pct}% ${skillName} resource chance!`);
-          }
+          this.listEl.appendChild(this.createRow({
+            iconHtml: renderItemSvg(tool.id),
+            title: `Start with ${tool.name}`,
+            subtitle: `Quality ${tier}`,
+            costText: `<span class="${pts >= cost ? 'req-ok' : 'req-miss'}">${cost} pts</span>`,
+            btnLabel: isNext ? 'Unlock' : null,
+            disabled: pts < cost,
+            statusText: isNext ? '' : 'Locked',
+            statusClass: 'muted',
+            onClick: () => {
+              const res = buyStartTool(this.state, skillId);
+              if (res.ok) {
+                this.render();
+                this.onUpgraded();
+                this.onNotify(`Unlocked starting ${tool.name}!`);
+              }
+            }
+          }));
         }
-      }));
+      }
+    } else {
+      // Purchased tab
+      if (currPerm > 0) {
+        renderedAny = true;
+        this.appendSectionTitle('Permanent Level');
+        this.listEl.appendChild(this.createRow({
+          title: `Permanent ${skillName} Level`,
+          subtitle: `Active every round`,
+          statusText: `+${currPerm}`,
+          statusClass: 'req-ok'
+        }));
+      }
+
+      const ownedPerks = BONUS_CHANCE_PERKS.filter((p) => Boolean(m.bonusChances[skillId]?.[p.id]));
+      if (ownedPerks.length > 0) {
+        renderedAny = true;
+        this.appendSectionTitle(`Extra Resource Chance (Total: +${getBonusResourceChance(this.state, skillId)}%)`);
+        for (const perk of ownedPerks) {
+          this.listEl.appendChild(this.createRow({
+            title: `+${perk.pct}% Extra Resource Chance`,
+            subtitle: `${skillName} harvest bonus`,
+            statusText: 'Owned',
+            statusClass: 'req-ok'
+          }));
+        }
+      }
+
+      const ownedTools = tools.filter((t) => t.toolTier <= currToolTier);
+      if (ownedTools.length > 0) {
+        renderedAny = true;
+        this.appendSectionTitle('Starting Tool Quality');
+        for (const tool of ownedTools) {
+          this.listEl.appendChild(this.createRow({
+            iconHtml: renderItemSvg(tool.id),
+            title: `Start with ${tool.name}`,
+            subtitle: `Quality ${tool.toolTier}`,
+            statusText: 'Owned',
+            statusClass: 'req-ok'
+          }));
+        }
+      }
     }
 
-    // 3. Starting Tool Quality
-    const toolSec = document.createElement('div');
-    toolSec.className = 'craft-quality-title';
-    toolSec.textContent = 'Starting Tool Quality';
-    this.listEl.appendChild(toolSec);
-
-    const currToolTier = m.startTools[skillId] || 1;
-    const tools = TOOLS_BY_SKILL[skillId] || [];
-
-    for (const tool of tools.slice(1)) {
-      const tier = tool.toolTier;
-      const owned = currToolTier >= tier;
-      const isNext = tier === currToolTier + 1;
-      const cost = getStartToolCost(tier);
-
-      this.listEl.appendChild(this.createRow({
-        iconHtml: renderItemSvg(tool.id),
-        title: `Start with ${tool.name}`,
-        subtitle: `Quality ${tier}`,
-        costText: owned ? '' : `<span class="${pts >= cost ? 'req-ok' : 'req-miss'}">${cost} pts</span>`,
-        btnLabel: isNext ? 'Unlock' : null,
-        disabled: pts < cost,
-        statusText: owned ? 'Owned' : 'Locked',
-        statusClass: owned ? 'req-ok' : 'muted',
-        onClick: () => {
-          const res = buyStartTool(this.state, skillId);
-          if (res.ok) {
-            this.render();
-            this.onUpgraded();
-            this.onNotify(`Unlocked starting ${tool.name}!`);
-          }
-        }
-      }));
+    if (!renderedAny) {
+      this.listEl.innerHTML = `<div class="muted">${
+        this.filterMode === 'purchased' ? 'No purchased perks yet.' : 'All perks purchased!'
+      }</div>`;
     }
   }
 
   renderBackpackTab(pts) {
-    const sec = document.createElement('div');
-    sec.className = 'craft-quality-title';
-    sec.textContent = 'Starting Backpack (Costs all 3 skills)';
-    this.listEl.appendChild(sec);
-
     const currBagTier = this.state.mastery.startBagTier || 0;
 
-    for (const bp of BACKPACK_TIERS) {
-      const tier = bp.tier;
-      const owned = currBagTier >= tier;
-      const isNext = tier === currBagTier + 1;
-      const cost = getStartBagCost(tier);
-      const canAfford = SKILL_ORDER.every((k) => (pts[k] ?? 0) >= cost);
+    if (this.filterMode === 'available') {
+      const availBags = BACKPACK_TIERS.filter((bp) => bp.tier > currBagTier);
+      if (availBags.length === 0) {
+        this.listEl.innerHTML = '<div class="muted">All backpacks purchased!</div>';
+        return;
+      }
 
-      this.listEl.appendChild(this.createRow({
-        iconHtml: renderItemSvg(bp.id),
-        title: `Start with ${bp.name}`,
-        subtitle: `Quality ${tier} (4×${tier} slots)`,
-        costText: owned ? '' : `<span class="${canAfford ? 'req-ok' : 'req-miss'}">${cost} pts each</span>`,
-        btnLabel: isNext ? 'Unlock' : null,
-        disabled: !canAfford,
-        statusText: owned ? 'Owned' : 'Locked',
-        statusClass: owned ? 'req-ok' : 'muted',
-        onClick: () => {
-          const res = buyStartBag(this.state);
-          if (res.ok) {
-            this.render();
-            this.onUpgraded();
-            this.onNotify(`Unlocked starting ${ITEMS[bp.id].name}!`);
+      this.appendSectionTitle('Starting Backpack (Costs all 3 skills)');
+      for (const bp of availBags) {
+        const tier = bp.tier;
+        const isNext = tier === currBagTier + 1;
+        const cost = getStartBagCost(tier);
+        const canAfford = SKILL_ORDER.every((k) => (pts[k] ?? 0) >= cost);
+
+        this.listEl.appendChild(this.createRow({
+          iconHtml: renderItemSvg(bp.id),
+          title: `Start with ${bp.name}`,
+          subtitle: `Quality ${tier} (4×${tier} slots)`,
+          costText: `<span class="${canAfford ? 'req-ok' : 'req-miss'}">${cost} pts each</span>`,
+          btnLabel: isNext ? 'Unlock' : null,
+          disabled: !canAfford,
+          statusText: isNext ? '' : 'Locked',
+          statusClass: 'muted',
+          onClick: () => {
+            const res = buyStartBag(this.state);
+            if (res.ok) {
+              this.render();
+              this.onUpgraded();
+              this.onNotify(`Unlocked starting ${ITEMS[bp.id].name}!`);
+            }
           }
-        }
-      }));
+        }));
+      }
+    } else {
+      const ownedBags = BACKPACK_TIERS.filter((bp) => bp.tier <= currBagTier);
+      if (ownedBags.length === 0) {
+        this.listEl.innerHTML = '<div class="muted">No purchased backpacks yet.</div>';
+        return;
+      }
+
+      this.appendSectionTitle('Starting Backpack');
+      for (const bp of ownedBags) {
+        this.listEl.appendChild(this.createRow({
+          iconHtml: renderItemSvg(bp.id),
+          title: `Start with ${bp.name}`,
+          subtitle: `Quality ${bp.tier} (4×${bp.tier} slots)`,
+          statusText: 'Owned',
+          statusClass: 'req-ok'
+        }));
+      }
     }
   }
 }

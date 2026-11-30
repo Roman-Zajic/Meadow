@@ -22,14 +22,11 @@ export function getSkillProgress(skillData) {
   return { level, currentXp: xp, requiredXp, remainingXp, percent, isMax: false };
 }
 
-export function getBestToolTier(stateOrInventory, skillId) {
-  const slots = Array.isArray(stateOrInventory)
-    ? stateOrInventory
-    : [
-        stateOrInventory?.equipment?.rightHand,
-        stateOrInventory?.equipment?.leftHand,
-        ...(stateOrInventory?.inventory || [])
-      ];
+export function getBestToolTier(state, skillId) {
+  const slots = [
+    state?.equipment?.rightHand,
+    state?.equipment?.leftHand
+  ];
 
   let best = 0;
   for (const slot of slots) {

@@ -1,5 +1,6 @@
 import { ITEMS, isStackableInInventory, isStackableInContainer } from '../data/items.js';
 import { getEffectiveSkillLevel } from './MasterySystem.js';
+import { grantSkillXp } from './SkillsSystem.js';
 
 export const EQUIPMENT_SLOTS = ['head', 'body', 'legs', 'rightHand', 'leftHand', 'bag1', 'bag2', 'bag3'];
 
@@ -128,8 +129,18 @@ export function equipFromInventory(state, invIdx, targetEquipKey = null) {
   if (!state.equipment) state.equipment = createDefaultEquipment();
   const eq = state.equipment;
   let key = targetEquipKey;
-  if (!key) {
-    if (def.equipSlot === 'hand' || def.toolSkill) {
+
+  if (def.toolSkill) {
+    const existingHand = ['rightHand', 'leftHand'].find(
+      (h) => eq[h] && ITEMS[eq[h].id]?.toolSkill === def.toolSkill
+    );
+    if (existingHand) {
+      key = existingHand;
+    } else if (!key) {
+      key = !eq.rightHand ? 'rightHand' : (!eq.leftHand ? 'leftHand' : 'rightHand');
+    }
+  } else if (!key) {
+    if (def.equipSlot === 'hand') {
       key = !eq.rightHand ? 'rightHand' : (!eq.leftHand ? 'leftHand' : 'rightHand');
     } else if (def.equipSlot === 'bag') {
       key = !eq.bag1 ? 'bag1' : (!eq.bag2 ? 'bag2' : (!eq.bag3 ? 'bag3' : 'bag1'));
@@ -282,5 +293,18 @@ export function craftRecipe(state, recipe) {
     consumeIngredientFromSources(sources, ing);
   }
   addItem(state.inventory, recipe.output, recipe.count, false);
-  return { ok: true };
+
+  const itemDef = ITEMS[recipe.output];
+  const xp = recipe.xp || 0;
+  const xpSkills = recipe.xpSkills ||
+    (recipe.reqSkill?.id ? [recipe.reqSkill.id] : (itemDef?.toolSkill ? [itemDef.toolSkill] : []));
+  const xpGrants = [];
+  if (xp > 0 && xpSkills.length > 0) {
+    for (const skillId of xpSkills) {
+      const levelResult = grantSkillXp(state, skillId, xp);
+      xpGrants.push({ skillId, xp, levelResult });
+    }
+  }
+
+  return { ok: true, xpGrants };
 }

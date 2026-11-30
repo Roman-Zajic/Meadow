@@ -1,20 +1,30 @@
-import { TIMBER_TIERS, BLOCK_TIERS, FISH_TIERS, TOOLS_BY_SKILL, BACKPACK_TIERS } from './items.js';
+import {
+  WOOD_TIERS,
+  STONE_TIERS,
+  TIMBER_TIERS,
+  BLOCK_TIERS,
+  FISH_TIERS,
+  TOOLS_BY_SKILL,
+  BACKPACK_TIERS
+} from './items.js';
 
-const timberRecipes = TIMBER_TIERS.map((t) => ({
+const timberRecipes = TIMBER_TIERS.map((t, idx) => ({
   id: t.id,
   output: t.id,
   count: 1,
   minTableLevel: t.tier,
   reqSkill: { id: 'woodcutting', level: t.unlockLevel },
+  xp: (WOOD_TIERS[idx]?.xp ?? 25) * 2,
   ingredients: [{ id: t.sourceId, count: 10 }]
 }));
 
-const blockRecipes = BLOCK_TIERS.map((b) => ({
+const blockRecipes = BLOCK_TIERS.map((b, idx) => ({
   id: b.id,
   output: b.id,
   count: 1,
   minTableLevel: b.tier,
   reqSkill: { id: 'mining', level: b.unlockLevel },
+  xp: (STONE_TIERS[idx]?.xp ?? 25) * 2,
   ingredients: [{ id: b.sourceId, count: 10 }]
 }));
 
@@ -24,6 +34,7 @@ const starterToolRecipes = [
     output: 'pickaxe',
     count: 1,
     minTableLevel: 1,
+    xp: 30,
     ingredients: [
       { id: 'wood_pine', count: 2 },
       { id: 'stone_rough', count: 2 }
@@ -34,6 +45,7 @@ const starterToolRecipes = [
     output: 'hatchet',
     count: 1,
     minTableLevel: 1,
+    xp: 30,
     ingredients: [
       { id: 'wood_pine', count: 2 },
       { id: 'stone_rough', count: 1 }
@@ -44,6 +56,7 @@ const starterToolRecipes = [
     output: 'fishing_rod',
     count: 1,
     minTableLevel: 1,
+    xp: 30,
     ingredients: [
       { id: 'wood_pine', count: 2 }
     ]
@@ -61,6 +74,7 @@ const toolRecipes = [
       count: 1,
       minTableLevel: tool.toolTier,
       reqSkill: { id: 'mining', level: tool.unlockLevel },
+      xp: Math.round((STONE_TIERS[tool.toolTier - 1]?.xp ?? 35) * 1.5),
       ingredients: [
         { category: 'timber', minTier: prevTier, name: `${prevTimber.name.replace(/ Timber$/, '')}+ Timber`, count: 2 },
         { category: 'block', minTier: prevTier, name: `${prevBlock.name.replace(/ Block$/, '')}+ Block`, count: 2 }
@@ -77,6 +91,7 @@ const toolRecipes = [
       count: 1,
       minTableLevel: tool.toolTier,
       reqSkill: { id: 'woodcutting', level: tool.unlockLevel },
+      xp: Math.round((WOOD_TIERS[tool.toolTier - 1]?.xp ?? 35) * 1.5),
       ingredients: [
         { category: 'timber', minTier: prevTier, name: `${prevTimber.name.replace(/ Timber$/, '')}+ Timber`, count: 2 },
         { category: 'block', minTier: prevTier, name: `${prevBlock.name.replace(/ Block$/, '')}+ Block`, count: 2 }
@@ -93,6 +108,7 @@ const toolRecipes = [
       count: 1,
       minTableLevel: tool.toolTier,
       reqSkill: { id: 'fishing', level: tool.unlockLevel },
+      xp: Math.round((FISH_TIERS[tool.toolTier - 1]?.xp ?? 35) * 1.5),
       ingredients: [
         { category: 'timber', minTier: prevTier, name: `${prevTimber.name.replace(/ Timber$/, '')}+ Timber`, count: 2 },
         { category: 'fish', minTier: prevTier, name: `${prevFish.name}+`, count: 2 }
@@ -108,6 +124,8 @@ const backpackRecipes = BACKPACK_TIERS.map((bp) => {
     output: bp.id,
     count: 1,
     minTableLevel: bp.tier,
+    xp: (WOOD_TIERS[idx]?.xp ?? 25) * 2,
+    xpSkills: ['woodcutting', 'mining', 'fishing'],
     ingredients: [
       { id: TIMBER_TIERS[idx].id, count: 10 },
       { id: BLOCK_TIERS[idx].id, count: 10 },
@@ -124,6 +142,8 @@ export const RECIPES = [
     output: 'chest',
     count: 1,
     minTableLevel: 1,
+    xp: 25,
+    xpSkills: ['woodcutting'],
     ingredients: [{ category: 'timber', name: 'Any Timber', count: 5 }]
   },
   ...backpackRecipes,

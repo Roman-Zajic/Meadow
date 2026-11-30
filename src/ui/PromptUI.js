@@ -23,6 +23,6 @@ export class PromptUI {
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => {
       this.toastEl.classList.remove('visible');
-    }, 2200);
+    }, 4500);
   }
 }

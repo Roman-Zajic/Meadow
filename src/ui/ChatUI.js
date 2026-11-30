@@ -20,16 +20,15 @@ function formatTime(ts) {
 }
 
 export class ChatUI {
-  constructor(state, onHideToggle, onNotify) {
+  constructor(state, onOpenChat, onNotify) {
     this.state = state;
-    this.onHideToggle = onHideToggle;
+    this.onOpenChat = onOpenChat;
     this.onNotify = onNotify;
 
     this.panelEl = document.getElementById('chatCorner');
-    this.hideBtn = document.getElementById('hideChatBtn');
     this.tabBtns = Array.from(document.querySelectorAll('#chatTabs .rank-tab'));
     this.whispersTabBtn = this.tabBtns.find((b) => b.dataset.tab === 'whispers');
-    this.toggleHudBtn = document.getElementById('toggleChatBtn');
+    this.unreadDotEl = document.getElementById('chatUnreadDot');
     this.messagesEl = document.getElementById('chatMessages');
     this.whisperRowEl = document.getElementById('whisperTargetRow');
     this.targetInput = document.getElementById('whisperTargetInput');
@@ -44,11 +43,6 @@ export class ChatUI {
     this.unreadWhispers = 0;
     this.pollTimer = null;
     this.sending = false;
-
-    this.hideBtn.addEventListener('click', () => {
-      this.setVisible(false);
-      this.onHideToggle();
-    });
 
     for (const btn of this.tabBtns) {
       btn.addEventListener('click', () => {
@@ -96,11 +90,6 @@ export class ChatUI {
     }
   }
 
-  toggleCorner() {
-    this.setVisible(!this.isVisible());
-    return this.isVisible();
-  }
-
   start() {
     this.refresh();
     clearInterval(this.pollTimer);
@@ -116,17 +105,15 @@ export class ChatUI {
     this.whisperRowEl.style.display = this.activeTab === 'whispers' ? 'flex' : 'none';
     this.msgInput.placeholder = this.activeTab === 'whispers'
       ? 'Write a whisper...'
-      : 'Global message (or /w name msg)';
+      : 'Global (or /w name msg)';
 
     if (this.whispersTabBtn) {
       this.whispersTabBtn.textContent = this.unreadWhispers > 0
         ? `Whispers (${this.unreadWhispers})`
         : 'Whispers';
     }
-    if (this.toggleHudBtn) {
-      this.toggleHudBtn.textContent = this.unreadWhispers > 0 && !this.isVisible()
-        ? `Chat (${this.unreadWhispers})`
-        : 'Chat';
+    if (this.unreadDotEl) {
+      this.unreadDotEl.classList.toggle('visible', this.unreadWhispers > 0 && !this.isVisible());
     }
   }
 
@@ -136,8 +123,7 @@ export class ChatUI {
     this.unreadWhispers = 0;
     this.targetInput.value = playerName;
     if (!this.isVisible()) {
-      this.setVisible(true);
-      this.onHideToggle();
+      this.onOpenChat();
     } else {
       this.updateTabs();
       this.renderMessages(true);

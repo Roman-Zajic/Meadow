@@ -116,6 +116,7 @@ export class CraftingUI {
       getEffectiveSkillLevel(this.state, r.reqSkill.id) >= r.reqSkill.level;
 
     const owned = countIngredientAcrossSources(sources, { id: r.output });
+    const xpTag = r.xp ? ` <span class="req-ok">+${r.xp} XP</span>` : '';
 
     const tableReqHtml = this.filterMode === 'all' && reqTable > 1
       ? `<span class="${hasTable ? 'req-ok' : 'req-miss'}">Table Lv.${reqTable}</span> · `
@@ -133,7 +134,7 @@ export class CraftingUI {
     info.innerHTML = `
       ${renderItemSvg(r.output)}
       <div>
-        <div class="recipe-name">${itemDef.name} <span class="muted">· Owned: ${owned}</span></div>
+        <div class="recipe-name">${itemDef.name} <span class="muted">· Owned: ${owned}</span>${xpTag}</div>
         <div class="recipe-req">${tableReqHtml}${skillReqHtml}${this.renderIngredientsHtml(r.ingredients, sources)}</div>
       </div>
     `;
@@ -146,8 +147,21 @@ export class CraftingUI {
       const res = craftRecipe(this.state, r);
       if (res.ok) {
         this.render();
-        this.onCrafted();
-        this.onNotify(`Crafted ${itemDef.name}!`);
+        this.onCrafted(res.xpGrants);
+        const levelUps = (res.xpGrants || []).filter((g) => g.levelResult?.leveledUp);
+        if (levelUps.length > 0) {
+          const lvlMsg = levelUps
+            .map((g) => `${SKILLS[g.skillId].name} Lv.${g.levelResult.newLevel}`)
+            .join(', ');
+          this.onNotify(`Crafted ${itemDef.name}! Reached ${lvlMsg}!`);
+        } else if (res.xpGrants?.length === 1) {
+          const g = res.xpGrants[0];
+          this.onNotify(`Crafted ${itemDef.name}! (+${g.xp} ${SKILLS[g.skillId].name} XP)`);
+        } else if (res.xpGrants?.length > 1) {
+          this.onNotify(`Crafted ${itemDef.name}! (+${res.xpGrants[0].xp} All Skills XP)`);
+        } else {
+          this.onNotify(`Crafted ${itemDef.name}!`);
+        }
       } else if (res.reason === 'full') {
         this.onNotify('Backpack is full!');
       }
@@ -173,7 +187,7 @@ export class CraftingUI {
         () => {
           if (upgradeTent(this.state)) {
             this.render();
-            this.onCrafted();
+            this.onCrafted([]);
             this.onNotify(`Upgraded to ${nextTent.label}!`);
           }
         }
@@ -190,7 +204,7 @@ export class CraftingUI {
         () => {
           if (upgradeCraftingTable(this.state)) {
             this.render();
-            this.onCrafted();
+            this.onCrafted([]);
             this.onNotify(`Upgraded to ${nextTable.label}!`);
           }
         }

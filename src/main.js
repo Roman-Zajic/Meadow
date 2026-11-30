@@ -40,6 +40,8 @@ import { StartMenuUI } from './ui/StartMenuUI.js';
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const modalOverlay = document.getElementById('modalOverlay');
+const optionsCornerEl = document.getElementById('optionsCorner');
+const sideTabBtns = Array.from(document.querySelectorAll('#sideTabs .side-tab'));
 
 const state = createInitialState();
 const input = new Input();
@@ -66,7 +68,7 @@ const skillsUI = new SkillsUI(state);
 const rankingUI = new RankingUI(state);
 const chatUI = new ChatUI(
   state,
-  () => syncHudPanelButtons(),
+  () => selectSidePanel('chat'),
   (msg) => promptUI.showToast(msg)
 );
 
@@ -79,7 +81,16 @@ const inventoryUI = new InventoryUI(
 
 const craftingUI = new CraftingUI(
   state,
-  () => inventoryUI.render(),
+  (xpGrants) => {
+    inventoryUI.render();
+    skillsUI.renderCorner();
+    if (xpGrants?.some((g) => g.levelResult?.leveledUp)) {
+      const payload = saveGame(state);
+      syncPlayerToRepo(state, payload).then(() => {
+        if (rankingUI.isVisible()) rankingUI.refresh();
+      });
+    }
+  },
   (msg) => promptUI.showToast(msg)
 );
 
@@ -97,14 +108,19 @@ const masteryUI = new MasteryUI(
   (msg) => promptUI.showToast(msg)
 );
 
-function syncHudPanelButtons() {
-  hudUI.setPanelStates({
-    inv: inventoryUI.isVisible(),
-    equip: inventoryUI.isEquipVisible(),
-    skills: skillsUI.isVisible(),
-    rank: rankingUI.isVisible(),
-    chat: chatUI.isVisible()
-  });
+function selectSidePanel(panelId) {
+  for (const btn of sideTabBtns) {
+    btn.classList.toggle('active', btn.dataset.panel === panelId);
+  }
+  skillsUI.setVisible(panelId === 'skills');
+  inventoryUI.setEquipVisible(panelId === 'equipment');
+  rankingUI.setVisible(panelId === 'ranking');
+  chatUI.setVisible(panelId === 'chat');
+  optionsCornerEl.classList.toggle('visible', panelId === 'options');
+}
+
+for (const btn of sideTabBtns) {
+  btn.addEventListener('click', () => selectSidePanel(btn.dataset.panel));
 }
 
 const hudUI = new HudUI(
@@ -123,27 +139,7 @@ const hudUI = new HudUI(
     state.player.target = null;
     masteryUI.openEndRoundConfirm();
   },
-  () => toggleArrangeMode(),
-  () => {
-    inventoryUI.toggleCorner();
-    syncHudPanelButtons();
-  },
-  () => {
-    inventoryUI.toggleEquipCorner();
-    syncHudPanelButtons();
-  },
-  () => {
-    skillsUI.toggleCorner();
-    syncHudPanelButtons();
-  },
-  () => {
-    rankingUI.toggleCorner();
-    syncHudPanelButtons();
-  },
-  () => {
-    chatUI.toggleCorner();
-    syncHudPanelButtons();
-  }
+  () => toggleArrangeMode()
 );
 
 function closeAllModals() {
@@ -580,21 +576,21 @@ function triggerInteraction() {
     craftingUI.open();
   } else if (target.type === 'stone') {
     if (getBestToolTier(state, 'mining') < 1) {
-      promptUI.showToast('Need a Pickaxe equipped or in Backpack!');
+      promptUI.showToast('Equip a Pickaxe to mine!');
       return;
     }
     state.player.target = null;
     startExtraction(state, target);
   } else if (target.type === 'tree') {
     if (getBestToolTier(state, 'woodcutting') < 1) {
-      promptUI.showToast('Need a Hatchet equipped or in Backpack!');
+      promptUI.showToast('Equip a Hatchet to chop!');
       return;
     }
     state.player.target = null;
     startExtraction(state, target);
   } else if (target.type === 'pond') {
     if (getBestToolTier(state, 'fishing') < 1) {
-      promptUI.showToast('Need a Fishing Rod equipped or in Backpack!');
+      promptUI.showToast('Equip a Fishing Rod to fish!');
       return;
     }
     state.player.target = null;
@@ -622,12 +618,8 @@ function enterWorldAfterAuth() {
   hudUI.show();
   hudUI.update(state);
   inventoryUI.setVisible(true);
-  inventoryUI.setEquipVisible(window.innerWidth > 680);
-  skillsUI.setVisible(true);
-  rankingUI.setVisible(false);
-  chatUI.setVisible(window.innerWidth > 680);
+  selectSidePanel('skills');
   chatUI.start();
-  syncHudPanelButtons();
 }
 
 // --- Character Login / Create ---
