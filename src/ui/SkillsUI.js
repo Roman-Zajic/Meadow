@@ -115,12 +115,17 @@ export class SkillsUI {
 
     const unlockRowsHtml = unlocks.map((u) => {
       const unlocked = prog.level >= u.level;
+      const detailText = u.xp
+        ? `+${u.xp} XP`
+        : u.isTool
+          ? `Table Lv.${u.tableLevel}`
+          : '';
       return `
         <div class="unlock-row ${unlocked ? 'unlocked' : 'locked'}">
           <div class="unlock-left">
             <span class="unlock-lvl">Lv. ${u.level}</span>
             ${renderItemSvg(u.itemId)}
-            <span>${u.itemName}</span>
+            <span>${u.itemName}${detailText ? ` <span class="muted">(${detailText})</span>` : ''}</span>
           </div>
           <span class="${unlocked ? 'req-ok' : 'muted'}">${unlocked ? 'Unlocked' : 'Locked'}</span>
         </div>
@@ -134,7 +139,7 @@ export class SkillsUI {
           <div class="xp-fill" style="width:${prog.percent}%"></div>
         </div>
       </div>
-      <div class="section-label" style="margin:0;">Resource Unlocks</div>
+      <div class="section-label" style="margin:0;">Skill Unlocks</div>
       <div class="unlock-list">${unlockRowsHtml}</div>
     `;
   }

@@ -115,14 +115,22 @@ export class CraftingUI {
 
     this.recipeListEl.innerHTML = '';
     const tableLvl = this.state.craftingTableLevel || 1;
-    const availableRecipes = RECIPES.filter((r) => (r.minTableLevel || 1) <= tableLvl);
+    const sortedRecipes = [...RECIPES].sort(
+      (a, b) => (a.minTableLevel || 1) - (b.minTableLevel || 1)
+    );
 
-    for (const r of availableRecipes) {
+    for (const r of sortedRecipes) {
       const itemDef = ITEMS[r.output];
       if (!itemDef) continue;
 
+      const reqTable = r.minTableLevel || 1;
+      const hasTable = tableLvl >= reqTable;
       const hasSkill = !r.reqSkill ||
         (this.state.skills?.[r.reqSkill.id]?.level ?? 1) >= r.reqSkill.level;
+
+      const tableReqHtml = reqTable > 1
+        ? `<span class="${hasTable ? 'req-ok' : 'req-miss'}">Table Lv.${reqTable}</span> · `
+        : '';
 
       const skillReqHtml = r.reqSkill
         ? `<span class="${hasSkill ? 'req-ok' : 'req-miss'}">${SKILLS[r.reqSkill.id].name} Lv.${r.reqSkill.level}</span> · `
@@ -137,14 +145,14 @@ export class CraftingUI {
         ${renderItemSvg(r.output)}
         <div>
           <div class="recipe-name">${itemDef.name}</div>
-          <div class="recipe-req">${skillReqHtml}${this.renderIngredientsHtml(r.ingredients, sources)}</div>
+          <div class="recipe-req">${tableReqHtml}${skillReqHtml}${this.renderIngredientsHtml(r.ingredients, sources)}</div>
         </div>
       `;
 
       const btn = document.createElement('button');
       btn.className = 'craft-btn';
       btn.textContent = 'Craft';
-      btn.disabled = !hasSkill || !canCraftFromSources(sources, r.ingredients);
+      btn.disabled = !hasTable || !hasSkill || !canCraftFromSources(sources, r.ingredients);
       btn.addEventListener('click', () => {
         const res = craftRecipe(this.state, r);
         if (res.ok) {

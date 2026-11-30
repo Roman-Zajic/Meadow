@@ -9,7 +9,8 @@ import { createFishForPonds } from './entities/Fish.js';
 import { createInitialState } from './world/WorldState.js';
 import { generateGrassDetails, generateWorld } from './world/WorldGenerator.js';
 import { getSolidBoxes } from './world/CollisionMap.js';
-import { addItem, hasItem } from './systems/InventorySystem.js';
+import { addItem } from './systems/InventorySystem.js';
+import { getBestToolTier } from './systems/SkillsSystem.js';
 import { findClosestInteractable } from './systems/InteractionSystem.js';
 import { startExtraction, cancelExtraction, updateExtraction, updateResourceRegen } from './systems/ExtractionSystem.js';
 import { getTentDoorTile, isPlacementValid } from './systems/TentLayoutSystem.js';
@@ -512,21 +513,21 @@ function triggerInteraction() {
     state.player.target = null;
     craftingUI.open();
   } else if (target.type === 'stone') {
-    if (!hasItem(state.inventory, 'pickaxe') && !hasItem(state.inventory, 'stone_pickaxe')) {
+    if (getBestToolTier(state.inventory, 'mining') < 1) {
       promptUI.showToast('Need a Pickaxe in Backpack!');
       return;
     }
     state.player.target = null;
     startExtraction(state, target);
   } else if (target.type === 'tree') {
-    if (!hasItem(state.inventory, 'hatchet') && !hasItem(state.inventory, 'stone_hatchet')) {
+    if (getBestToolTier(state.inventory, 'woodcutting') < 1) {
       promptUI.showToast('Need a Hatchet in Backpack!');
       return;
     }
     state.player.target = null;
     startExtraction(state, target);
   } else if (target.type === 'pond') {
-    if (!hasItem(state.inventory, 'fishing_rod')) {
+    if (getBestToolTier(state.inventory, 'fishing') < 1) {
       promptUI.showToast('Need a Fishing Rod in Backpack!');
       return;
     }

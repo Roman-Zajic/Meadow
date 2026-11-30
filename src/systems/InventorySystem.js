@@ -120,6 +120,10 @@ export function consumeFromSources(sources, itemId, amount) {
 }
 
 export function craftRecipe(state, recipe) {
+  if ((state.craftingTableLevel || 1) < (recipe.minTableLevel || 1)) {
+    return { ok: false, reason: 'table' };
+  }
+
   if (recipe.reqSkill) {
     const lvl = state.skills?.[recipe.reqSkill.id]?.level ?? 1;
     if (lvl < recipe.reqSkill.level) return { ok: false, reason: 'skill' };

@@ -1,4 +1,4 @@
-import { MATERIALS_BY_CATEGORY } from './items.js';
+import { MATERIALS_BY_CATEGORY, TOOLS_BY_SKILL } from './items.js';
 
 export const SKILLS = {
   woodcutting: { id: 'woodcutting', name: 'Woodcutting', categories: ['wood', 'timber'] },
@@ -24,9 +24,25 @@ export function getSkillUnlocks(skillId) {
         level: mat.unlockLevel,
         itemId: mat.id,
         itemName: mat.name,
-        tier: mat.tier
+        tier: mat.tier,
+        xp: mat.xp || null
       });
     }
   }
+
+  const tools = TOOLS_BY_SKILL[skillId] || [];
+  for (const tool of tools) {
+    if (tool.toolTier >= 2) {
+      list.push({
+        level: tool.unlockLevel,
+        itemId: tool.id,
+        itemName: `Craft ${tool.name}`,
+        tier: tool.toolTier,
+        isTool: true,
+        tableLevel: tool.toolTier
+      });
+    }
+  }
+
   return list.sort((a, b) => (a.level - b.level) || (a.tier - b.tier));
 }

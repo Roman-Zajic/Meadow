@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js';
-import { MATERIALS_BY_CATEGORY } from '../data/items.js';
+import { ITEMS, MATERIALS_BY_CATEGORY } from '../data/items.js';
 import { SKILLS, SKILL_ORDER, xpForNextLevel, getSkillUnlocks } from '../data/skills.js';
 
 export function createInitialSkills() {
@@ -22,31 +22,32 @@ export function getSkillProgress(skillData) {
   return { level, currentXp: xp, requiredXp, remainingXp, percent, isMax: false };
 }
 
-export function getUnlockedMaterials(skillId, level) {
+export function getBestToolTier(inventory, skillId) {
+  let best = 0;
+  for (const slot of inventory || []) {
+    const def = slot ? ITEMS[slot.id] : null;
+    if (def && def.toolSkill === skillId && def.toolTier > best) {
+      best = def.toolTier;
+    }
+  }
+  return best;
+}
+
+export function getUnlockedMaterials(skillId, level, maxToolTier = Infinity) {
   const skill = SKILLS[skillId];
   if (!skill) return [];
   const rawCategory = skill.categories[0];
   const list = MATERIALS_BY_CATEGORY[rawCategory] || [];
-  return list.filter((m) => m.unlockLevel <= level);
+  return list.filter((m) => m.unlockLevel <= level && m.tier <= maxToolTier);
 }
 
 /**
- * Rolls one of the unlocked quality tiers (weighted toward higher unlocked tiers).
+ * Equal probability for all resources available at the player's skill & tool tier.
  */
-export function rollHarvestItem(skillId, level) {
-  const unlocked = getUnlockedMaterials(skillId, level);
-  if (unlocked.length === 0) return null;
-  if (unlocked.length === 1) return unlocked[0];
-
-  const weights = unlocked.map((m) => Math.pow(2, m.tier - 1));
-  const totalWeight = weights.reduce((a, b) => a + b, 0);
-  let roll = Math.random() * totalWeight;
-
-  for (let i = 0; i < unlocked.length; i++) {
-    roll -= weights[i];
-    if (roll <= 0) return unlocked[i];
-  }
-  return unlocked[unlocked.length - 1];
+export function rollHarvestItem(skillId, level, maxToolTier = Infinity) {
+  const available = getUnlockedMaterials(skillId, level, maxToolTier);
+  if (available.length === 0) return null;
+  return available[Math.floor(Math.random() * available.length)];
 }
 
 /**

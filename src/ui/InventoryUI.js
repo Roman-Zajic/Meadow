@@ -1,11 +1,9 @@
 import { ITEMS, isStackableInInventory, isStackableInContainer, renderItemSvg } from '../data/items.js';
 import { addItem } from '../systems/InventorySystem.js';
 
-const TOOL_IDS = new Set(['pickaxe', 'hatchet', 'fishing_rod', 'stone_pickaxe', 'stone_hatchet']);
-
 function isDepositableResource(itemId) {
   const def = ITEMS[itemId];
-  if (!def || TOOL_IDS.has(itemId) || itemId === 'chest') return false;
+  if (!def || def.toolSkill || itemId === 'chest') return false;
   return Boolean(def.category) || Boolean(def.stackBox);
 }
 
