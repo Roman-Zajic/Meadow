@@ -1,4 +1,4 @@
-import { TIMBER_TIERS, BLOCK_TIERS, FISH_TIERS, TOOLS_BY_SKILL } from './items.js';
+import { TIMBER_TIERS, BLOCK_TIERS, FISH_TIERS, TOOLS_BY_SKILL, BACKPACK_TIERS } from './items.js';
 
 const timberRecipes = TIMBER_TIERS.map((t) => ({
   id: t.id,
@@ -101,6 +101,21 @@ const toolRecipes = [
   })
 ];
 
+const backpackRecipes = BACKPACK_TIERS.map((bp) => {
+  const idx = bp.tier - 1;
+  return {
+    id: bp.id,
+    output: bp.id,
+    count: 1,
+    minTableLevel: bp.tier,
+    ingredients: [
+      { id: TIMBER_TIERS[idx].id, count: 10 },
+      { id: BLOCK_TIERS[idx].id, count: 10 },
+      { id: FISH_TIERS[idx].id, count: 10 }
+    ]
+  };
+});
+
 export const RECIPES = [
   ...timberRecipes,
   ...blockRecipes,
@@ -111,6 +126,7 @@ export const RECIPES = [
     minTableLevel: 1,
     ingredients: [{ category: 'timber', name: 'Any Timber', count: 5 }]
   },
+  ...backpackRecipes,
   ...starterToolRecipes,
   ...toolRecipes
 ];

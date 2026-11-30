@@ -1,6 +1,10 @@
 import { CONFIG } from '../config.js';
 import { createPlayer } from '../entities/Player.js';
-import { createDefaultInventory, createDefaultChest } from '../systems/InventorySystem.js';
+import {
+  createDefaultInventory,
+  createDefaultChest,
+  createDefaultEquipment
+} from '../systems/InventorySystem.js';
 import { createInitialSkills } from '../systems/SkillsSystem.js';
 
 export function createDefaultTentObjects() {
@@ -28,6 +32,7 @@ export function createInitialState() {
     world: null,
     grassDetails: [],
     fish: [],
+    equipment: createDefaultEquipment(),
     inventory: createDefaultInventory(),
     highlightedTarget: null,
     extraction: {

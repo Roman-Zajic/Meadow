@@ -23,11 +23,45 @@ export class CraftingUI {
     this.craftModal = document.getElementById('craftModal');
     this.recipeListEl = document.getElementById('recipeList');
     this.upgradeBoxEl = document.getElementById('upgradeBox');
+    this.filterTabs = Array.from(document.querySelectorAll('#craftFilterTabs .rank-tab'));
+    this.skillTabs = Array.from(document.querySelectorAll('#craftSkillTabs .rank-tab'));
+    this.filterMode = 'available';
+    this.activeSkillTab = 'mining';
+
+    for (const btn of this.filterTabs) {
+      btn.addEventListener('click', () => {
+        this.filterMode = btn.dataset.filter;
+        this.updateFilterTabs();
+        this.render();
+      });
+    }
+
+    for (const btn of this.skillTabs) {
+      btn.addEventListener('click', () => {
+        this.activeSkillTab = btn.dataset.skill;
+        this.updateSkillTabs();
+        this.render();
+      });
+    }
+  }
+
+  updateFilterTabs() {
+    for (const btn of this.filterTabs) {
+      btn.classList.toggle('active', btn.dataset.filter === this.filterMode);
+    }
+  }
+
+  updateSkillTabs() {
+    for (const btn of this.skillTabs) {
+      btn.classList.toggle('active', btn.dataset.skill === this.activeSkillTab);
+    }
   }
 
   open() {
-    this.craftModal.style.display = 'block';
+    this.craftModal.style.display = 'flex';
     this.modalOverlay.classList.add('visible');
+    this.updateFilterTabs();
+    this.updateSkillTabs();
     this.render();
   }
 
@@ -36,7 +70,7 @@ export class CraftingUI {
   }
 
   isOpen() {
-    return this.craftModal.style.display === 'block' && this.modalOverlay.classList.contains('visible');
+    return this.craftModal.style.display === 'flex' && this.modalOverlay.classList.contains('visible');
   }
 
   renderIngredientsHtml(ingredients, sources) {
@@ -68,6 +102,55 @@ export class CraftingUI {
     btn.textContent = 'Upgrade';
     btn.disabled = !canCraftFromSources(sources, nextUpgrade.cost);
     btn.addEventListener('click', onUpgrade);
+
+    row.appendChild(info);
+    row.appendChild(btn);
+    return row;
+  }
+
+  createRecipeRow(r, itemDef, tableLvl, sources) {
+    const reqTable = r.minTableLevel || 1;
+    const hasTable = tableLvl >= reqTable;
+    const hasSkill = !r.reqSkill ||
+      (this.state.skills?.[r.reqSkill.id]?.level ?? 1) >= r.reqSkill.level;
+
+    const owned = countIngredientAcrossSources(sources, { id: r.output });
+
+    const tableReqHtml = this.filterMode === 'all' && reqTable > 1
+      ? `<span class="${hasTable ? 'req-ok' : 'req-miss'}">Table Lv.${reqTable}</span> · `
+      : '';
+
+    const skillReqHtml = this.filterMode === 'all' && r.reqSkill
+      ? `<span class="${hasSkill ? 'req-ok' : 'req-miss'}">${SKILLS[r.reqSkill.id].name} Lv.${r.reqSkill.level}</span> · `
+      : '';
+
+    const row = document.createElement('div');
+    row.className = 'recipe-row';
+
+    const info = document.createElement('div');
+    info.className = 'recipe-info';
+    info.innerHTML = `
+      ${renderItemSvg(r.output)}
+      <div>
+        <div class="recipe-name">${itemDef.name} <span class="muted">· Owned: ${owned}</span></div>
+        <div class="recipe-req">${tableReqHtml}${skillReqHtml}${this.renderIngredientsHtml(r.ingredients, sources)}</div>
+      </div>
+    `;
+
+    const btn = document.createElement('button');
+    btn.className = 'craft-btn';
+    btn.textContent = 'Craft';
+    btn.disabled = !hasTable || !hasSkill || !canCraftFromSources(sources, r.ingredients);
+    btn.addEventListener('click', () => {
+      const res = craftRecipe(this.state, r);
+      if (res.ok) {
+        this.render();
+        this.onCrafted();
+        this.onNotify(`Crafted ${itemDef.name}!`);
+      } else if (res.reason === 'full') {
+        this.onNotify('Backpack is full!');
+      }
+    });
 
     row.appendChild(info);
     row.appendChild(btn);
@@ -115,58 +198,48 @@ export class CraftingUI {
 
     this.recipeListEl.innerHTML = '';
     const tableLvl = this.state.craftingTableLevel || 1;
-    const sortedRecipes = [...RECIPES].sort(
-      (a, b) => (a.minTableLevel || 1) - (b.minTableLevel || 1)
-    );
+    const byQuality = {};
 
-    for (const r of sortedRecipes) {
+    for (const r of RECIPES) {
       const itemDef = ITEMS[r.output];
       if (!itemDef) continue;
+
+      const skillKey = r.reqSkill?.id || itemDef.toolSkill || 'other';
+      if (skillKey !== this.activeSkillTab) continue;
 
       const reqTable = r.minTableLevel || 1;
       const hasTable = tableLvl >= reqTable;
       const hasSkill = !r.reqSkill ||
         (this.state.skills?.[r.reqSkill.id]?.level ?? 1) >= r.reqSkill.level;
 
-      const tableReqHtml = reqTable > 1
-        ? `<span class="${hasTable ? 'req-ok' : 'req-miss'}">Table Lv.${reqTable}</span> · `
-        : '';
+      if (this.filterMode === 'available' && (!hasTable || !hasSkill)) {
+        continue;
+      }
 
-      const skillReqHtml = r.reqSkill
-        ? `<span class="${hasSkill ? 'req-ok' : 'req-miss'}">${SKILLS[r.reqSkill.id].name} Lv.${r.reqSkill.level}</span> · `
-        : '';
+      const quality = itemDef.tier || itemDef.toolTier || reqTable;
+      if (!byQuality[quality]) byQuality[quality] = [];
+      byQuality[quality].push({ recipe: r, itemDef });
+    }
 
-      const row = document.createElement('div');
-      row.className = 'recipe-row';
+    const qualities = Object.keys(byQuality).map(Number).sort((a, b) => a - b);
+    if (qualities.length === 0) {
+      this.recipeListEl.innerHTML = '<div class="muted">No available recipes in this tab.</div>';
+      return;
+    }
 
-      const info = document.createElement('div');
-      info.className = 'recipe-info';
-      info.innerHTML = `
-        ${renderItemSvg(r.output)}
-        <div>
-          <div class="recipe-name">${itemDef.name}</div>
-          <div class="recipe-req">${tableReqHtml}${skillReqHtml}${this.renderIngredientsHtml(r.ingredients, sources)}</div>
-        </div>
-      `;
+    for (const q of qualities) {
+      if (this.activeSkillTab !== 'other' || q > 1 || byQuality[q].some((e) => e.itemDef.equipSlot === 'bag')) {
+        const qTitle = document.createElement('div');
+        qTitle.className = 'craft-quality-title';
+        qTitle.textContent = `Quality ${q}`;
+        this.recipeListEl.appendChild(qTitle);
+      }
 
-      const btn = document.createElement('button');
-      btn.className = 'craft-btn';
-      btn.textContent = 'Craft';
-      btn.disabled = !hasTable || !hasSkill || !canCraftFromSources(sources, r.ingredients);
-      btn.addEventListener('click', () => {
-        const res = craftRecipe(this.state, r);
-        if (res.ok) {
-          this.render();
-          this.onCrafted();
-          this.onNotify(`Crafted ${itemDef.name}!`);
-        } else if (res.reason === 'full') {
-          this.onNotify('Backpack is full!');
-        }
-      });
-
-      row.appendChild(info);
-      row.appendChild(btn);
-      this.recipeListEl.appendChild(row);
+      for (const entry of byQuality[q]) {
+        this.recipeListEl.appendChild(
+          this.createRecipeRow(entry.recipe, entry.itemDef, tableLvl, sources)
+        );
+      }
     }
   }
 }

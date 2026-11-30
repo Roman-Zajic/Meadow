@@ -10,7 +10,7 @@ function targetToSkill(targetType) {
 
 export function startExtraction(state, target) {
   const skillId = targetToSkill(target.type);
-  const toolTier = getBestToolTier(state.inventory, skillId);
+  const toolTier = getBestToolTier(state, skillId);
   const duration = toolTier >= 2 ? CONFIG.FAST_EXTRACTION_SECONDS : CONFIG.EXTRACTION_SECONDS;
 
   state.extraction = {
@@ -45,7 +45,7 @@ export function updateExtraction(state, dt, onComplete) {
   if (ext.progress >= 1) {
     const skillId = targetToSkill(ext.targetType);
     const skillLevel = state.skills[skillId]?.level ?? 1;
-    const toolTier = getBestToolTier(state.inventory, skillId);
+    const toolTier = getBestToolTier(state, skillId);
     if (toolTier < 1) {
       cancelExtraction(state);
       return;

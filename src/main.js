@@ -75,6 +75,7 @@ const craftingUI = new CraftingUI(
 function syncHudPanelButtons() {
   hudUI.setPanelStates({
     inv: inventoryUI.isVisible(),
+    equip: inventoryUI.isEquipVisible(),
     skills: skillsUI.isVisible(),
     rank: rankingUI.isVisible()
   });
@@ -93,6 +94,10 @@ const hudUI = new HudUI(
   () => toggleArrangeMode(),
   () => {
     inventoryUI.toggleCorner();
+    syncHudPanelButtons();
+  },
+  () => {
+    inventoryUI.toggleEquipCorner();
     syncHudPanelButtons();
   },
   () => {
@@ -513,22 +518,22 @@ function triggerInteraction() {
     state.player.target = null;
     craftingUI.open();
   } else if (target.type === 'stone') {
-    if (getBestToolTier(state.inventory, 'mining') < 1) {
-      promptUI.showToast('Need a Pickaxe in Backpack!');
+    if (getBestToolTier(state, 'mining') < 1) {
+      promptUI.showToast('Need a Pickaxe equipped or in Backpack!');
       return;
     }
     state.player.target = null;
     startExtraction(state, target);
   } else if (target.type === 'tree') {
-    if (getBestToolTier(state.inventory, 'woodcutting') < 1) {
-      promptUI.showToast('Need a Hatchet in Backpack!');
+    if (getBestToolTier(state, 'woodcutting') < 1) {
+      promptUI.showToast('Need a Hatchet equipped or in Backpack!');
       return;
     }
     state.player.target = null;
     startExtraction(state, target);
   } else if (target.type === 'pond') {
-    if (getBestToolTier(state.inventory, 'fishing') < 1) {
-      promptUI.showToast('Need a Fishing Rod in Backpack!');
+    if (getBestToolTier(state, 'fishing') < 1) {
+      promptUI.showToast('Need a Fishing Rod equipped or in Backpack!');
       return;
     }
     state.player.target = null;
@@ -556,6 +561,7 @@ function enterWorldAfterAuth() {
   );
   hudUI.show();
   inventoryUI.setVisible(true);
+  inventoryUI.setEquipVisible(window.innerWidth > 680);
   skillsUI.setVisible(true);
   rankingUI.setVisible(false);
   syncHudPanelButtons();

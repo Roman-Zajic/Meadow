@@ -1,27 +1,71 @@
 import { CONFIG } from '../config.js';
 import { ITEMS } from '../data/items.js';
-import { createDefaultInventory, hasItem } from './InventorySystem.js';
+import {
+  EQUIPMENT_SLOTS,
+  createDefaultEquipment,
+  createDefaultInventory,
+  getInventoryCapacity,
+  resizeInventory
+} from './InventorySystem.js';
 import { createInitialSkills } from './SkillsSystem.js';
 import { createDefaultTentObjects } from '../world/WorldState.js';
 
-function normalizeGrid(rawGrid) {
-  const result = new Array(16).fill(null);
+function normalizeItemId(rawId) {
+  if (!rawId) return null;
+  let id = rawId;
+  if (id === 'crate') id = 'chest';
+  else if (id === 'wood') id = 'wood_pine';
+  else if (id === 'stone') id = 'stone_rough';
+  else if (id === 'timber') id = 'timber_pine';
+  else if (id === 'stone_block') id = 'block_rough';
+  return ITEMS[id] ? id : null;
+}
+
+function normalizeGrid(rawGrid, size = 16) {
+  const result = new Array(size).fill(null);
   if (!rawGrid) return result;
 
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < size && i < rawGrid.length; i++) {
     const slot = rawGrid[i];
     if (!slot || !slot.id) continue;
-    let id = slot.id;
-    if (id === 'crate') id = 'chest';
-    else if (id === 'wood') id = 'wood_pine';
-    else if (id === 'stone') id = 'stone_rough';
-    else if (id === 'timber') id = 'timber_pine';
-    else if (id === 'stone_block') id = 'block_rough';
-    if (ITEMS[id]) {
+    const id = normalizeItemId(slot.id);
+    if (id) {
       result[i] = { id, count: Number(slot.count) || 1 };
     }
   }
   return result;
+}
+
+function normalizeEquipment(rawEquip) {
+  const eq = createDefaultEquipment();
+  if (!rawEquip) return eq;
+
+  for (const key of EQUIPMENT_SLOTS) {
+    const slot = rawEquip[key];
+    const id = normalizeItemId(slot?.id);
+    eq[key] = id ? { id, count: 1 } : null;
+  }
+
+  // Ensure player always has at least one backpack if migrating old save
+  if (!eq.bag1 && !eq.bag2 && !eq.bag3) {
+    eq.bag1 = { id: 'backpack_starter', count: 1 };
+  }
+  return eq;
+}
+
+function hasAnyFishingRod(state) {
+  const eqHasRod = ['rightHand', 'leftHand'].some(
+    (k) => ITEMS[state.equipment?.[k]?.id]?.toolSkill === 'fishing'
+  );
+  if (eqHasRod) return true;
+
+  if (state.inventory.some((s) => s && ITEMS[s.id]?.toolSkill === 'fishing')) {
+    return true;
+  }
+
+  return state.tentObjects.some(
+    (o) => Array.isArray(o.container) && o.container.some((s) => s && ITEMS[s.id]?.toolSkill === 'fishing')
+  );
 }
 
 function getStorageKey(accountKey) {
@@ -42,6 +86,7 @@ export function buildSavePayload(state) {
     skills: state.skills,
     roundEndsAt: state.roundEndsAt,
     world: state.world,
+    equipment: state.equipment,
     inventory: state.inventory,
     savedAt: Date.now()
   };
@@ -87,7 +132,7 @@ export function applySaveToState(state, data) {
   state.tentObjects = objs.map((o) => {
     const type = o.type === 'crate' ? 'chest' : o.type;
     if (type === 'chest' || o.container) {
-      return { ...o, type, container: normalizeGrid(o.container) };
+      return { ...o, type, container: normalizeGrid(o.container, 16) };
     }
     return { ...o, type };
   });
@@ -98,13 +143,17 @@ export function applySaveToState(state, data) {
     Array.isArray(data.world.ponds?.[0]?.spots);
   state.world = hasNewWorldFormat ? data.world : null;
 
-  state.inventory = data.inventory
-    ? normalizeGrid(data.inventory)
-    : createDefaultInventory();
+  state.equipment = normalizeEquipment(data.equipment);
+  const cap = Math.max(4, getInventoryCapacity(state.equipment));
 
-  const hasRodAnywhere = hasItem(state.inventory, 'fishing_rod') ||
-    state.tentObjects.some((o) => Array.isArray(o.container) && hasItem(o.container, 'fishing_rod'));
-  if (!hasRodAnywhere) {
+  if (Array.isArray(data.inventory)) {
+    const rawNormalized = normalizeGrid(data.inventory, Math.max(cap, data.inventory.length));
+    state.inventory = resizeInventory(rawNormalized, cap);
+  } else {
+    state.inventory = resizeInventory(createDefaultInventory(), cap);
+  }
+
+  if (!hasAnyFishingRod(state)) {
     const emptyIdx = state.inventory.findIndex((s) => s === null);
     if (emptyIdx !== -1) state.inventory[emptyIdx] = { id: 'fishing_rod', count: 1 };
   }

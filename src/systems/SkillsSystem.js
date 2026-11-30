@@ -22,9 +22,17 @@ export function getSkillProgress(skillData) {
   return { level, currentXp: xp, requiredXp, remainingXp, percent, isMax: false };
 }
 
-export function getBestToolTier(inventory, skillId) {
+export function getBestToolTier(stateOrInventory, skillId) {
+  const slots = Array.isArray(stateOrInventory)
+    ? stateOrInventory
+    : [
+        stateOrInventory?.equipment?.rightHand,
+        stateOrInventory?.equipment?.leftHand,
+        ...(stateOrInventory?.inventory || [])
+      ];
+
   let best = 0;
-  for (const slot of inventory || []) {
+  for (const slot of slots) {
     const def = slot ? ITEMS[slot.id] : null;
     if (def && def.toolSkill === skillId && def.toolTier > best) {
       best = def.toolTier;
@@ -42,12 +50,12 @@ export function getUnlockedMaterials(skillId, level, maxToolTier = Infinity) {
 }
 
 /**
- * Equal probability for all resources available at the player's skill & tool tier.
+ * Always returns the highest-tier resource available for the player's skill level & tool tier.
  */
 export function rollHarvestItem(skillId, level, maxToolTier = Infinity) {
   const available = getUnlockedMaterials(skillId, level, maxToolTier);
   if (available.length === 0) return null;
-  return available[Math.floor(Math.random() * available.length)];
+  return available[available.length - 1];
 }
 
 /**
