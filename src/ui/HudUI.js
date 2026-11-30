@@ -1,5 +1,5 @@
 export class HudUI {
-  constructor(onSave, onToggleArrange, onToggleInv, onToggleEquip, onToggleSkills, onToggleRank) {
+  constructor(onSave, onToggleArrange, onToggleInv, onToggleEquip, onToggleSkills, onToggleRank, onToggleChat) {
     this.hudEl = document.getElementById('hud');
     this.timerText = document.getElementById('timerText');
     this.saveBtn = document.getElementById('saveBtn');
@@ -8,6 +8,7 @@ export class HudUI {
     this.toggleEquipBtn = document.getElementById('toggleEquipBtn');
     this.toggleSkillsBtn = document.getElementById('toggleSkillsBtn');
     this.toggleRankBtn = document.getElementById('toggleRankBtn');
+    this.toggleChatBtn = document.getElementById('toggleChatBtn');
 
     this.saveBtn.addEventListener('click', onSave);
     this.arrangeBtn.addEventListener('click', onToggleArrange);
@@ -15,17 +16,19 @@ export class HudUI {
     this.toggleEquipBtn.addEventListener('click', onToggleEquip);
     this.toggleSkillsBtn.addEventListener('click', onToggleSkills);
     this.toggleRankBtn.addEventListener('click', onToggleRank);
+    this.toggleChatBtn.addEventListener('click', onToggleChat);
   }
 
   show() {
     this.hudEl.classList.add('visible');
   }
 
-  setPanelStates({ inv, equip, skills, rank }) {
+  setPanelStates({ inv, equip, skills, rank, chat }) {
     this.toggleInvBtn.classList.toggle('active', inv);
     this.toggleEquipBtn.classList.toggle('active', equip);
     this.toggleSkillsBtn.classList.toggle('active', skills);
     this.toggleRankBtn.classList.toggle('active', rank);
+    this.toggleChatBtn.classList.toggle('active', chat);
   }
 
   update(state) {

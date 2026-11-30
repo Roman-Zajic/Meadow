@@ -29,6 +29,7 @@ import { InventoryUI } from './ui/InventoryUI.js';
 import { CraftingUI } from './ui/CraftingUI.js';
 import { SkillsUI } from './ui/SkillsUI.js';
 import { RankingUI } from './ui/RankingUI.js';
+import { ChatUI } from './ui/ChatUI.js';
 import { StartMenuUI } from './ui/StartMenuUI.js';
 
 const canvas = document.getElementById('game');
@@ -58,6 +59,11 @@ function resize() {
 const promptUI = new PromptUI(triggerInteraction);
 const skillsUI = new SkillsUI(state);
 const rankingUI = new RankingUI(state);
+const chatUI = new ChatUI(
+  state,
+  () => syncHudPanelButtons(),
+  (msg) => promptUI.showToast(msg)
+);
 
 const inventoryUI = new InventoryUI(
   state,
@@ -77,7 +83,8 @@ function syncHudPanelButtons() {
     inv: inventoryUI.isVisible(),
     equip: inventoryUI.isEquipVisible(),
     skills: skillsUI.isVisible(),
-    rank: rankingUI.isVisible()
+    rank: rankingUI.isVisible(),
+    chat: chatUI.isVisible()
   });
 }
 
@@ -106,6 +113,10 @@ const hudUI = new HudUI(
   },
   () => {
     rankingUI.toggleCorner();
+    syncHudPanelButtons();
+  },
+  () => {
+    chatUI.toggleCorner();
     syncHudPanelButtons();
   }
 );
@@ -564,6 +575,8 @@ function enterWorldAfterAuth() {
   inventoryUI.setEquipVisible(window.innerWidth > 680);
   skillsUI.setVisible(true);
   rankingUI.setVisible(false);
+  chatUI.setVisible(window.innerWidth > 680);
+  chatUI.start();
   syncHudPanelButtons();
 }
 
