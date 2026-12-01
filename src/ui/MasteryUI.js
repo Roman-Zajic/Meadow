@@ -448,7 +448,7 @@ export class MasteryUI {
       }
 
       if (currStoveTier < 10) {
-        this.appendSectionTitle('Starting Stove (Costs Fishing Mastery)');
+        this.appendSectionTitle('Starting Stove');
         for (let tier = currStoveTier + 1; tier <= 10; tier++) {
           const isNext = tier === currStoveTier + 1;
           const cost = getStartStoveCost(tier);
@@ -457,9 +457,9 @@ export class MasteryUI {
             iconHtml: renderItemSvg('stove'),
             title: tier === 1 ? 'Basic Stove' : `Stove Lv.${tier}`,
             badge: `Lv.${tier}`,
-            subtitle: `<span class="ing-chip ${fishPts >= cost ? 'req-ok' : 'req-miss'}" title="Fishing Mastery Points">${renderItemSvg('rod_1')}${cost}</span>`,
+            subtitle: `<span class="${cookPts >= cost ? 'req-ok' : 'req-miss'}">${cost} pt${cost === 1 ? '' : 's'}</span>`,
             btnLabel: isNext ? 'Unlock' : null,
-            disabled: fishPts < cost,
+            disabled: cookPts < cost,
             statusIcon: isNext ? '' : LOCK_ICON_SVG,
             statusClass: 'muted',
             statusTitle: 'Locked',
