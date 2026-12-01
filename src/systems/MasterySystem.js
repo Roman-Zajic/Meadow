@@ -25,7 +25,7 @@ export function getStartBagCost(quality) {
 }
 
 export function getStartStoveCost(tier) {
-  return Math.pow(2, tier - 1); // Lv.1 = 1, Lv.2 = 2, Lv.3 = 4, ..., Lv.10 = 512 (fishing pts)
+  return Math.pow(2, tier - 1); // Lv.1 = 1, Lv.2 = 2, Lv.3 = 4, ..., Lv.10 = 512 (cooking pts)
 }
 
 export function createInitialMastery() {
@@ -272,11 +272,11 @@ export function buyStartStove(state) {
 
   const nextTier = current + 1;
   const cost = getStartStoveCost(nextTier);
-  if ((state.mastery.points.fishing ?? 0) < cost) {
+  if ((state.mastery.points.cooking ?? 0) < cost) {
     return { ok: false, reason: 'points' };
   }
 
-  state.mastery.points.fishing -= cost;
+  state.mastery.points.cooking -= cost;
   state.mastery.startStoveTier = nextTier;
   state.stoveLevel = Math.max(state.stoveLevel || 1, nextTier);
 
