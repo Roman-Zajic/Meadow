@@ -50,6 +50,28 @@ export const FISH_TIERS = [
   { id: 'fish_moonfin',    name: 'Moonfin',    tier: 10, unlockLevel: 90, xp: 310, color: '#4c6ef5', accent: QUALITY_COLORS[10] }
 ];
 
+export const COOKED_FISH_TIERS = FISH_TIERS.map((f) => ({
+  id: f.id.replace('fish_', 'cooked_'),
+  name: `Cooked ${f.name}`,
+  tier: f.tier,
+  unlockLevel: f.unlockLevel,
+  sourceId: f.id,
+  xp: f.xp * 2,
+  color: f.color,
+  accent: QUALITY_COLORS[f.tier]
+}));
+
+export const FISH_DISH_TIERS = FISH_TIERS.map((f) => ({
+  id: f.id.replace('fish_', 'dish_'),
+  name: `${f.name} Dish`,
+  tier: f.tier,
+  unlockLevel: f.unlockLevel,
+  sourceId: f.id.replace('fish_', 'cooked_'),
+  xp: f.xp * 4,
+  color: f.color,
+  accent: QUALITY_COLORS[f.tier]
+}));
+
 export const TIMBER_TIERS = WOOD_TIERS.map((w) => ({
   id: w.id.replace('wood_', 'timber_'),
   name: `${w.name.replace(/ Wood$/, '')} Timber`,
@@ -87,6 +109,8 @@ export const MATERIALS_BY_CATEGORY = {
   wood: WOOD_TIERS,
   stone: STONE_TIERS,
   fish: FISH_TIERS,
+  cooked_fish: COOKED_FISH_TIERS,
+  fish_dish: FISH_DISH_TIERS,
   timber: TIMBER_TIERS,
   block: BLOCK_TIERS
 };
@@ -190,7 +214,8 @@ export const ITEMS = {
     color: '#8d6e63',
     accent: QUALITY_COLORS[1]
   },
-  chest: { id: 'chest', name: 'Chest', stackInv: false, stackBox: true, color: '#996842' }
+  chest: { id: 'chest', name: 'Chest', stackInv: false, stackBox: true, color: '#996842' },
+  stove: { id: 'stove', name: 'Stove', stackInv: false, stackBox: true, color: '#5c677d', accent: '#ff922b' }
 };
 
 export function isStackableInInventory() {
@@ -221,6 +246,12 @@ export function renderItemSvg(itemId) {
   if (def?.category === 'fish') {
     return `<svg width="22" height="22" viewBox="0 0 24 24"><ellipse cx="13" cy="12" rx="6.5" ry="4" fill="${c}"/><polygon points="7,12 2.5,8 2.5,16" fill="${a}"/><circle cx="16.5" cy="11" r="1" fill="#1b2234"/></svg>`;
   }
+  if (def?.category === 'cooked_fish') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24"><ellipse cx="13" cy="13.5" rx="6.5" ry="4" fill="${c}" stroke="${a}" stroke-width="1.4"/><polygon points="7,13.5 2.5,9.5 2.5,17.5" fill="${a}"/><path d="M10.5 11.5 L12.5 15.5 M14 11.5 L16 15.5" stroke="#1b2234" stroke-width="1.5" stroke-linecap="round"/><path d="M10 6.5 Q11 4.5 10 3 M15 6.5 Q16 4.5 15 3" fill="none" stroke="${a}" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+  }
+  if (def?.category === 'fish_dish') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24"><ellipse cx="12" cy="14.5" rx="9" ry="5.5" fill="#e9ecef" stroke="${a}" stroke-width="1.6"/><ellipse cx="12" cy="14" rx="5.8" ry="3.2" fill="${c}"/><circle cx="15" cy="13" r="1.4" fill="${a}"/><path d="M9.5 7 Q10.5 5 9.5 3.5 M14.5 7 Q15.5 5 14.5 3.5" fill="none" stroke="${a}" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+  }
 
   if (def?.toolSkill === 'mining') {
     return `<svg width="22" height="22" viewBox="0 0 24 24"><line x1="6" y1="18" x2="17" y2="7" stroke="#8d6e63" stroke-width="2.5" stroke-linecap="round"/><path d="M9 5 C14 5, 19 10, 19 15" fill="none" stroke="${c}" stroke-width="3.2" stroke-linecap="round"/><path d="M10 5.5 C14.2 5.8, 18.2 9.8, 18.5 14" fill="none" stroke="${a}" stroke-width="1.6" stroke-linecap="round"/><circle cx="15.5" cy="8.5" r="1.8" fill="${a}"/></svg>`;
@@ -238,6 +269,9 @@ export function renderItemSvg(itemId) {
 
   if (itemId === 'chest') {
     return `<svg width="22" height="22" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="2" fill="#7c5333"/><rect x="4" y="5" width="16" height="6" rx="2" fill="${c}"/><rect x="10.5" y="9.5" width="3" height="3.5" rx="0.6" fill="#fcc419"/></svg>`;
+  }
+  if (itemId === 'stove') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="13" rx="2" fill="#3d4450" stroke="#747d8c" stroke-width="1.4"/><rect x="7" y="4" width="3" height="4" rx="1" fill="#495057"/><circle cx="12" cy="14" r="3.5" fill="#1e2229"/><path d="M12 11.2 C13.3 12.6, 13.8 14.2, 12 16 C10.2 14.2, 10.7 12.6, 12 11.2 Z" fill="${a}"/></svg>`;
   }
   return `<svg width="22" height="22" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3" fill="${c}"/></svg>`;
 }

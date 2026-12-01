@@ -20,14 +20,14 @@ const BAG_SLOTS = [
 
 function isDepositableResource(itemId) {
   const def = ITEMS[itemId];
-  if (!def || def.toolSkill || def.equipSlot || itemId === 'chest') return false;
+  if (!def || def.toolSkill || def.equipSlot || itemId === 'chest' || itemId === 'stove') return false;
   return Boolean(def.category) || Boolean(def.stackBox);
 }
 
 export class InventoryUI {
-  constructor(state, onStartPlaceChest, onPickUpChest, onNotify) {
+  constructor(state, onStartPlaceItem, onPickUpChest, onNotify) {
     this.state = state;
-    this.onStartPlaceChest = onStartPlaceChest;
+    this.onStartPlaceItem = onStartPlaceItem;
     this.onPickUpChest = onPickUpChest;
     this.onNotify = onNotify;
 
@@ -208,6 +208,8 @@ export class InventoryUI {
       if (slot) this.unequipActionBtn.style.display = 'inline-block';
     } else if (this.state.arrange.active && this.state.arrange.mode === 'place_chest') {
       this.selectedLabelEl.textContent = 'Placing Chest...';
+    } else if (this.state.arrange.active && this.state.arrange.mode === 'place_stove') {
+      this.selectedLabelEl.textContent = 'Placing Stove...';
     } else {
       this.selectedLabelEl.textContent = '';
     }
@@ -386,9 +388,9 @@ export class InventoryUI {
       dstContainer === 'inv' &&
       !this.isContainerOpen() &&
       this.state.location === 'tent' &&
-      dstArr[dstIdx]?.id === 'chest'
+      (dstArr[dstIdx]?.id === 'chest' || dstArr[dstIdx]?.id === 'stove')
     ) {
-      this.onStartPlaceChest(dstIdx);
+      this.onStartPlaceItem(dstIdx, dstArr[dstIdx].id);
       this.render();
       return;
     }

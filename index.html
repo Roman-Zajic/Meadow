@@ -127,7 +127,7 @@
 
     /* Ranking Panel */
     .rank-tabs {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; flex-shrink: 0;
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; flex-shrink: 0;
     }
     .rank-tab {
       background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
@@ -341,7 +341,7 @@
       padding: 18px; min-width: 244px; box-shadow: 0 24px 54px rgba(0,0,0,0.5);
       max-height: 90vh; overflow-y: auto; max-width: 94vw;
     }
-    #craftModal, #masteryModal {
+    #craftModal, #masteryModal, #stoveModal {
       width: min(780px, 94vw);
       height: 90vh;
       max-height: 90vh;
@@ -358,6 +358,11 @@
     #craftModal .modal-head,
     #craftModal #upgradeBox,
     #craftModal .modal-toolbar,
+    #craftModal .progress-banner,
+    #stoveModal .modal-head,
+    #stoveModal #stoveUpgradeBox,
+    #stoveModal .modal-toolbar,
+    #stoveModal .progress-banner,
     #masteryModal .modal-head,
     #masteryModal .mastery-points-bar,
     #masteryModal .modal-toolbar,
@@ -378,9 +383,9 @@
     /* Unified Modal Toolbar & Buttons */
     .modal-toolbar {
       display: flex; align-items: center; justify-content: space-between;
-      gap: 10px; margin: 14px 0 12px; flex-wrap: wrap;
+      gap: 10px; margin: 14px 0 10px; flex-wrap: wrap;
     }
-    .modal-tabs-group { display: flex; align-items: center; gap: 6px; }
+    .modal-tabs-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .modal-tab-btn {
       height: 34px; min-width: 38px; padding: 0 12px;
       background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
@@ -395,29 +400,55 @@
       background: rgba(125, 249, 255, 0.16); border-color: #7df9ff; color: #7df9ff; font-weight: 600;
     }
 
+    /* Progress Banner (fixed height so modal does not jump) */
+    .progress-banner {
+      display: flex; flex-direction: column; justify-content: center; gap: 6px;
+      height: 44px; padding: 6px 12px; margin-bottom: 12px;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+    }
+    .progress-banner.active {
+      background: rgba(125, 249, 255, 0.08); border-color: rgba(125, 249, 255, 0.35);
+    }
+    .progress-banner-top {
+      display: flex; justify-content: space-between; align-items: center; font-size: 12px; gap: 8px;
+    }
+    .progress-banner-track {
+      width: 100%; height: 6px; background: rgba(255,255,255,0.08);
+      border-radius: 999px; overflow: hidden;
+    }
+    .progress-banner-fill {
+      height: 100%; width: 0%; background: #7df9ff; border-radius: 999px;
+      transition: width 0.05s linear;
+    }
+
     /* Mastery Points Bar at Top */
     .mastery-points-bar {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px; margin-bottom: 4px;
     }
     .mastery-pt-pill {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
       background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 10px; padding: 8px 12px; font-size: 12.5px;
+      border-radius: 10px; padding: 8px 10px; font-size: 12.5px;
     }
     .mastery-pt-pill.active {
       background: rgba(125, 249, 255, 0.1); border-color: rgba(125, 249, 255, 0.4);
     }
-    .mastery-pt-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .mastery-pt-left svg { width: 18px; height: 18px; flex-shrink: 0; }
-    .mastery-pt-label { color: rgba(237,245,238,0.78); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mastery-pt-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .mastery-pt-left svg { width: 17px; height: 17px; flex-shrink: 0; }
+    .mastery-pt-label { color: rgba(237,245,238,0.78); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    /* Spacious 2-Column Grids for Crafting & Mastery */
-    #upgradeBox {
+    /* Spacious 2-Column Grids for Crafting, Stove & Mastery */
+    #upgradeBox, #stoveUpgradeBox {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
     }
+    #stoveUpgradeBox {
+      grid-template-columns: 1fr;
+    }
     #craftModal #recipeList,
+    #stoveModal #stoveRecipeList,
     #masteryModal #masteryList {
       flex: 1; min-height: 0; overflow-y: auto; width: 100%;
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -563,6 +594,7 @@
       .modal-card { padding: 14px; }
       #upgradeBox,
       #craftModal #recipeList,
+      #stoveModal #stoveRecipeList,
       #masteryModal #masteryList,
       #skillModal .unlock-list {
         grid-template-columns: 1fr;
@@ -645,6 +677,7 @@
             <button class="rank-tab" data-cat="woodcutting">Wood</button>
             <button class="rank-tab" data-cat="mining">Mine</button>
             <button class="rank-tab" data-cat="fishing">Fish</button>
+            <button class="rank-tab" data-cat="cooking">Cook</button>
           </div>
           <div class="rank-summary" id="myRankBox"></div>
           <div class="rank-list" id="rankingList"></div>
@@ -699,7 +732,7 @@
 
   <div id="toast">Saved</div>
 
-  <!-- Center Modal (Container, Crafting Table, Skill Details, End Round, or Mastery) -->
+  <!-- Center Modal (Container, Crafting Table, Stove, Skill Details, End Round, or Mastery) -->
   <div id="modalOverlay">
     <div class="modal-card" id="chestModal" style="display:none;">
       <div class="modal-head">
@@ -708,7 +741,7 @@
       </div>
       <div class="inv-grid" id="chestInvGrid"></div>
       <div class="modal-footer">
-        <button class="craft-btn" id="depositBtn">Deposit Materials</button>
+        <button class="craft-btn" id="depositBtn">Store Materials (E)</button>
         <button class="take-btn" id="pickUpCrateBtn" style="display:none;">Take to Inventory</button>
       </div>
     </div>
@@ -730,7 +763,7 @@
           <button class="modal-tab-btn" data-skill="woodcutting" title="Woodcutting">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M12 3l-6 8h4l-3 5h10l-3-5h4l-6-8z"/></svg>
           </button>
-          <button class="modal-tab-btn" data-skill="other" title="Chest & Bags">
+          <button class="modal-tab-btn" data-skill="other" title="Chest, Stove & Bags">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M3 10l2-5h14l2 5"/><path d="M10 14h4"/></svg>
           </button>
         </div>
@@ -739,7 +772,50 @@
           <button class="modal-tab-btn" data-filter="all">All</button>
         </div>
       </div>
+      <div class="progress-banner" id="craftProgressBox">
+        <div class="progress-banner-top">
+          <span class="muted" id="craftProgressLabel">Select an item to craft</span>
+          <div class="panel-actions">
+            <span class="muted" id="craftProgressTimer"></span>
+            <button class="mini-btn" id="craftCancelBtn" style="display:none;">Stop</button>
+          </div>
+        </div>
+        <div class="progress-banner-track">
+          <div class="progress-banner-fill" id="craftProgressFill"></div>
+        </div>
+      </div>
       <div id="recipeList"></div>
+    </div>
+
+    <div class="modal-card" id="stoveModal" style="display:none;">
+      <div class="modal-head">
+        <span class="panel-title">Stove</span>
+        <button class="close-btn" data-close="true">✕</button>
+      </div>
+      <div id="stoveUpgradeBox"></div>
+      <div class="modal-toolbar">
+        <span class="panel-title" style="color:rgba(237,245,238,0.65);">Cook Fish</span>
+        <div class="modal-tabs-group" id="stoveFilterTabs">
+          <button class="modal-tab-btn active" data-filter="available">Available</button>
+          <button class="modal-tab-btn" data-filter="all">All</button>
+        </div>
+      </div>
+      <div class="progress-banner" id="stoveProgressBox">
+        <div class="progress-banner-top">
+          <span class="muted" id="stoveProgressLabel">Select a fish to cook</span>
+          <div class="panel-actions">
+            <span class="muted" id="stoveProgressTimer"></span>
+            <button class="mini-btn" id="stoveCancelBtn" style="display:none;">Stop</button>
+          </div>
+        </div>
+        <div class="progress-banner-track">
+          <div class="progress-banner-fill" id="stoveProgressFill"></div>
+        </div>
+      </div>
+      <div id="stoveRecipeList"></div>
+      <div class="modal-footer">
+        <button class="take-btn" id="pickUpStoveBtn">Take to Inventory</button>
+      </div>
     </div>
 
     <div class="modal-card" id="skillModal" style="display:none;">
@@ -757,7 +833,7 @@
       </div>
       <div class="skill-detail-box">
         <p style="font-size:12.5px; color:rgba(237,245,238,0.82); line-height:1.45;">
-          All current round levels, items, chests, and tent/table upgrades will be reset and the game will start from the beginning.
+          All current round levels, items, chests, and tent/table/stove upgrades will be reset and the game will start from the beginning.
           You will earn <strong>1 Mastery Point</strong> per <strong>10 levels</strong> in each skill:
         </p>
         <div class="skill-stat-card" id="endRoundSummary"></div>
@@ -784,6 +860,9 @@
           </button>
           <button class="modal-tab-btn" data-skill="woodcutting" title="Woodcutting">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M12 3l-6 8h4l-3 5h10l-3-5h4l-6-8z"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="cooking" title="Cooking">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c2 2.5 3 4.5 3 7a3 3 0 0 1-6 0c0-2.5 1-4.5 3-7Z"/><rect x="4" y="13" width="16" height="8" rx="2"/></svg>
           </button>
           <button class="modal-tab-btn" data-skill="backpack" title="Backpacks">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10z"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M8 14h8"/></svg>

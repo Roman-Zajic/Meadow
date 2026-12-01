@@ -2,6 +2,8 @@ import { ITEMS, TOOLS_BY_SKILL } from '../data/items.js';
 import { SKILL_ORDER } from '../data/skills.js';
 import { addItem, getInventoryCapacity, resizeInventory } from './InventorySystem.js';
 
+const TOOL_SKILLS = ['woodcutting', 'mining', 'fishing'];
+
 export function getPermLevelCost(currentPerm = 0) {
   return currentPerm + 1;
 }
@@ -22,14 +24,20 @@ export function getStartBagCost(quality) {
   return Math.pow(2, quality); // Q1 = 2, Q2 = 4, Q3 = 8, ..., Q10 = 1024 (all 3 skills)
 }
 
+export function getStartStoveCost(tier) {
+  return Math.pow(2, tier - 1); // Lv.1 = 1, Lv.2 = 2, Lv.3 = 4, ..., Lv.10 = 512 (fishing pts)
+}
+
 export function createInitialMastery() {
   return {
-    points: { woodcutting: 0, mining: 0, fishing: 0 },
-    earned: { woodcutting: 0, mining: 0, fishing: 0 },
-    permLevels: { woodcutting: 0, mining: 0, fishing: 0 },
-    bonusChances: { woodcutting: {}, mining: {}, fishing: {} },
+    points: { woodcutting: 0, mining: 0, fishing: 0, cooking: 0 },
+    earned: { woodcutting: 0, mining: 0, fishing: 0, cooking: 0 },
+    permLevels: { woodcutting: 0, mining: 0, fishing: 0, cooking: 0 },
+    bonusChances: { woodcutting: {}, mining: {}, fishing: {}, cooking: {} },
     startTools: { woodcutting: 1, mining: 1, fishing: 1 },
-    startBagTier: 0
+    startBagTier: 0,
+    cookingUnlocked: false,
+    startStoveTier: 0
   };
 }
 
@@ -41,12 +49,22 @@ export function normalizeMastery(raw) {
     base.points[k] = Number(raw.points?.[k]) || 0;
     base.earned[k] = Number(raw.earned?.[k]) || 0;
     base.permLevels[k] = Number(raw.permLevels?.[k]) || 0;
-    base.startTools[k] = Math.max(1, Math.min(10, Number(raw.startTools?.[k]) || 1));
     if (raw.bonusChances?.[k] && typeof raw.bonusChances[k] === 'object') {
       base.bonusChances[k] = { ...raw.bonusChances[k] };
     }
   }
+  for (const k of TOOL_SKILLS) {
+    base.startTools[k] = Math.max(1, Math.min(10, Number(raw.startTools?.[k]) || 1));
+  }
   base.startBagTier = Math.max(0, Math.min(10, Number(raw.startBagTier) || 0));
+  base.startStoveTier = Math.max(0, Math.min(10, Number(raw.startStoveTier) || 0));
+  base.cookingUnlocked = Boolean(
+    raw.cookingUnlocked ||
+    base.startStoveTier > 0 ||
+    base.points.cooking > 0 ||
+    base.earned.cooking > 0 ||
+    base.permLevels.cooking > 0
+  );
   return base;
 }
 
@@ -59,6 +77,7 @@ export function getEffectiveSkillLevel(state, skillId) {
 export function getTotalPermLevels(state) {
   let sum = 0;
   for (const k of SKILL_ORDER) {
+    if (k === 'cooking' && !state.mastery?.cookingUnlocked) continue;
     sum += state.mastery?.permLevels?.[k] ?? 0;
   }
   return sum;
@@ -80,6 +99,10 @@ export function hasUnspentMasteryPoints(state) {
 export function getRoundMasteryGain(state) {
   const gains = {};
   for (const k of SKILL_ORDER) {
+    if (k === 'cooking' && !state.mastery?.cookingUnlocked) {
+      gains[k] = 0;
+      continue;
+    }
     const effectiveLevel = getEffectiveSkillLevel(state, k);
     gains[k] = Math.floor(effectiveLevel / 10);
   }
@@ -121,6 +144,17 @@ export function buyBonusChance(state, skillId, perkId) {
   state.mastery.points[skillId] -= perk.cost;
   state.mastery.bonusChances[skillId][perkId] = true;
   return { ok: true, perk };
+}
+
+export function buyUnlockCooking(state) {
+  if (!state.mastery) state.mastery = createInitialMastery();
+  if (state.mastery.cookingUnlocked) return { ok: false, reason: 'owned' };
+  if ((state.mastery.points.fishing ?? 0) < 1) {
+    return { ok: false, reason: 'points' };
+  }
+  state.mastery.points.fishing -= 1;
+  state.mastery.cookingUnlocked = true;
+  return { ok: true };
 }
 
 function grantOrUpgradeStartingTool(state, skillId, tier) {
@@ -218,14 +252,41 @@ export function buyStartBag(state) {
 
   const nextTier = current + 1;
   const cost = getStartBagCost(nextTier);
-  const canAfford = SKILL_ORDER.every((k) => (state.mastery.points[k] ?? 0) >= cost);
+  const bagSkills = ['woodcutting', 'mining', 'fishing'];
+  const canAfford = bagSkills.every((k) => (state.mastery.points[k] ?? 0) >= cost);
   if (!canAfford) return { ok: false, reason: 'points' };
 
-  for (const k of SKILL_ORDER) {
+  for (const k of bagSkills) {
     state.mastery.points[k] -= cost;
   }
   state.mastery.startBagTier = nextTier;
   grantOrUpgradeStartingBag(state, nextTier);
+  return { ok: true, tier: nextTier };
+}
+
+export function buyStartStove(state) {
+  if (!state.mastery) state.mastery = createInitialMastery();
+  if (!state.mastery.cookingUnlocked) return { ok: false, reason: 'locked' };
+  const current = state.mastery.startStoveTier || 0;
+  if (current >= 10) return { ok: false, reason: 'max' };
+
+  const nextTier = current + 1;
+  const cost = getStartStoveCost(nextTier);
+  if ((state.mastery.points.fishing ?? 0) < cost) {
+    return { ok: false, reason: 'points' };
+  }
+
+  state.mastery.points.fishing -= cost;
+  state.mastery.startStoveTier = nextTier;
+  state.stoveLevel = Math.max(state.stoveLevel || 1, nextTier);
+
+  const hasStove =
+    state.tentObjects?.some((o) => o.type === 'stove') ||
+    state.inventory?.some((s) => s && s.id === 'stove');
+  if (!hasStove) {
+    addItem(state.inventory, 'stove', 1, false);
+  }
+
   return { ok: true, tier: nextTier };
 }
 
@@ -234,6 +295,11 @@ export function applyStartingMasteryGear(state) {
   state.inventory[0] = { id: TOOLS_BY_SKILL.mining[(m.startTools.mining || 1) - 1].id, count: 1 };
   state.inventory[1] = { id: TOOLS_BY_SKILL.woodcutting[(m.startTools.woodcutting || 1) - 1].id, count: 1 };
   state.inventory[2] = { id: TOOLS_BY_SKILL.fishing[(m.startTools.fishing || 1) - 1].id, count: 1 };
+
+  if (m.cookingUnlocked && (m.startStoveTier || 0) > 0) {
+    state.stoveLevel = m.startStoveTier;
+    state.inventory[3] = { id: 'stove', count: 1 };
+  }
 
   if (state.equipment) {
     const bagPool = [{ id: 'backpack_starter', count: 1 }];

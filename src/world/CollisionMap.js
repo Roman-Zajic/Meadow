@@ -1,10 +1,11 @@
-export function getSolidBoxes(location, world) {
+export function getSolidBoxes(location, world, tentObjects = []) {
   if (location === 'tent') {
-    return [
-      { x: 0.05, y: 0.05, w: 1.9, h: 0.92 }, // Bed (2x1)
-      { x: 3.05, y: 0.05, w: 0.9, h: 0.9 },  // Chest (1x1)
-      { x: 0.05, y: 2.05, w: 0.9, h: 0.9 }   // Crafting Table (1x1)
-    ];
+    return (tentObjects || []).map((obj) => ({
+      x: obj.x + 0.05,
+      y: obj.y + 0.05,
+      w: Math.max(0.2, obj.w - 0.1),
+      h: Math.max(0.2, obj.h - 0.1)
+    }));
   }
 
   if (!world) return [];

@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { ITEMS } from './data/items.js';
 import { SKILLS } from './data/skills.js';
 import { GameLoop } from './engine/GameLoop.js';
 import { Input } from './engine/Input.js';
@@ -8,7 +9,15 @@ import { createFishForPonds } from './entities/Fish.js';
 import { createInitialState, createDefaultTentObjects } from './world/WorldState.js';
 import { generateGrassDetails, generateWorld } from './world/WorldGenerator.js';
 import { getSolidBoxes } from './world/CollisionMap.js';
-import { addItem, createDefaultEquipment, createDefaultInventory } from './systems/InventorySystem.js';
+import {
+  addItem,
+  createDefaultEquipment,
+  createDefaultInventory,
+  canStartCraftRecipe,
+  canStartCookRecipe,
+  craftRecipe,
+  cookRecipe
+} from './systems/InventorySystem.js';
 import { getBestToolTier, createInitialSkills } from './systems/SkillsSystem.js';
 import {
   grantRoundMasteryPoints,
@@ -31,6 +40,7 @@ import { HudUI } from './ui/HudUI.js';
 import { PromptUI } from './ui/PromptUI.js';
 import { InventoryUI } from './ui/InventoryUI.js';
 import { CraftingUI } from './ui/CraftingUI.js';
+import { StoveUI } from './ui/StoveUI.js';
 import { SkillsUI } from './ui/SkillsUI.js';
 import { RankingUI } from './ui/RankingUI.js';
 import { ChatUI } from './ui/ChatUI.js';
@@ -84,23 +94,31 @@ const chatUI = new ChatUI(
 
 const inventoryUI = new InventoryUI(
   state,
-  (chestSlotIdx) => startPlaceChestMode(chestSlotIdx),
-  (chestObj) => pickUpEmptyChest(chestObj),
+  (slotIdx, itemId) => startPlaceTentItemMode(slotIdx, itemId),
+  (obj) => pickUpTentObject(obj),
   (msg) => promptUI.showToast(msg)
 );
 
 const craftingUI = new CraftingUI(
   state,
-  (xpGrants) => {
+  (recipe) => startCraftTask('craft', recipe),
+  () => cancelCraftTask(),
+  () => {
     inventoryUI.render();
     skillsUI.renderCorner();
-    if (xpGrants?.some((g) => g.levelResult?.leveledUp)) {
-      const payload = saveGame(state);
-      syncPlayerToRepo(state, payload).then(() => {
-        if (rankingUI.isVisible()) rankingUI.refresh();
-      });
-    }
   },
+  (msg) => promptUI.showToast(msg)
+);
+
+const stoveUI = new StoveUI(
+  state,
+  (recipe) => startCraftTask('cook', recipe),
+  () => cancelCraftTask(),
+  () => {
+    inventoryUI.render();
+    skillsUI.renderCorner();
+  },
+  (stoveObj) => pickUpTentObject(stoveObj),
   (msg) => promptUI.showToast(msg)
 );
 
@@ -158,6 +176,7 @@ function closeAllModals() {
   modalOverlay.classList.remove('visible', 'chest-open');
   inventoryUI.closeContainer();
   craftingUI.close();
+  stoveUI.close();
   skillsUI.closeModal();
   masteryUI.close();
 }
@@ -170,10 +189,110 @@ modalOverlay.addEventListener('click', (e) => {
   if (e.target === modalOverlay || e.target.dataset.close) closeAllModals();
 });
 
+// --- Timed Crafting & Cooking ---
+function cancelCraftTask() {
+  if (state.craftTask?.active) {
+    state.craftTask.active = false;
+    state.craftTask.progress = 0;
+    state.craftTask.recipe = null;
+    state.craftTask.label = '';
+    if (craftingUI.isOpen()) craftingUI.render();
+    if (stoveUI.isOpen()) stoveUI.render();
+  }
+}
+
+function startCraftTask(mode, recipe) {
+  if (state.craftTask?.active) return;
+  const check = mode === 'cook'
+    ? canStartCookRecipe(state, recipe)
+    : canStartCraftRecipe(state, recipe);
+
+  if (!check.ok) {
+    if (check.reason === 'full') promptUI.showToast('Backpack is full!');
+    return;
+  }
+
+  const itemDef = ITEMS[recipe.output];
+  state.craftTask = {
+    active: true,
+    mode,
+    recipe,
+    label: itemDef?.name || recipe.output,
+    progress: 0,
+    duration: mode === 'cook' ? CONFIG.COOKING_SECONDS : CONFIG.CRAFTING_SECONDS
+  };
+
+  if (craftingUI.isOpen()) craftingUI.render();
+  if (stoveUI.isOpen()) stoveUI.render();
+}
+
+function updateCraftTask(dt) {
+  const task = state.craftTask;
+  if (!task?.active || !task.recipe) return;
+
+  task.progress += dt / task.duration;
+  if (craftingUI.isOpen()) craftingUI.updateProgress(task);
+  if (stoveUI.isOpen()) stoveUI.updateProgress(task);
+
+  if (task.progress < 1) return;
+
+  const mode = task.mode;
+  const recipe = task.recipe;
+  const res = mode === 'cook' ? cookRecipe(state, recipe) : craftRecipe(state, recipe);
+  const itemDef = ITEMS[recipe.output];
+
+  if (res.ok) {
+    const levelUps = (res.xpGrants || []).filter((g) => g.levelResult?.leveledUp);
+    if (levelUps.length > 0) {
+      const payload = saveGame(state);
+      syncPlayerToRepo(state, payload).then(() => {
+        if (rankingUI.isVisible()) rankingUI.refresh();
+      });
+      const lvlMsg = levelUps
+        .map((g) => `${SKILLS[g.skillId].name} Lv.${g.levelResult.newLevel}`)
+        .join(', ');
+      promptUI.showToast(`${mode === 'cook' ? 'Cooked' : 'Crafted'} ${itemDef.name}! Reached ${lvlMsg}!`);
+    } else if (res.xpGrants?.length === 1) {
+      const g = res.xpGrants[0];
+      const countPrefix = res.count > 1 ? `+${res.count} ` : '';
+      promptUI.showToast(`${mode === 'cook' ? 'Cooked' : 'Crafted'} ${countPrefix}${itemDef.name}! (+${g.xp} ${SKILLS[g.skillId].name} XP)`);
+    } else if (res.xpGrants?.length > 1) {
+      promptUI.showToast(`Crafted ${itemDef.name}! (+${res.xpGrants[0].xp} All Skills XP)`);
+    } else {
+      promptUI.showToast(`${mode === 'cook' ? 'Cooked' : 'Crafted'} ${itemDef.name}!`);
+    }
+
+    const nextCheck = mode === 'cook'
+      ? canStartCookRecipe(state, recipe)
+      : canStartCraftRecipe(state, recipe);
+
+    if (nextCheck.ok) {
+      task.progress = 0;
+    } else {
+      task.active = false;
+      task.progress = 0;
+      task.recipe = null;
+      task.label = '';
+    }
+  } else {
+    if (res.reason === 'full') promptUI.showToast('Backpack is full!');
+    task.active = false;
+    task.progress = 0;
+    task.recipe = null;
+    task.label = '';
+  }
+
+  inventoryUI.render();
+  skillsUI.renderCorner();
+  if (craftingUI.isOpen()) craftingUI.render();
+  if (stoveUI.isOpen()) stoveUI.render();
+}
+
 // --- Prestige / End Round ---
 function performEndRound() {
   cancelArrangeMode();
   cancelExtraction(state);
+  cancelCraftTask();
   pendingInteract = null;
   state.player.target = null;
 
@@ -183,6 +302,7 @@ function performEndRound() {
   state.roundEndsAt = Date.now() + CONFIG.ROUND_MS;
   state.tentLevel = 1;
   state.craftingTableLevel = 1;
+  state.stoveLevel = 1;
   state.tentSize = { w: 4, h: 4 };
   state.tentObjects = createDefaultTentObjects();
   state.skills = createInitialSkills();
@@ -219,7 +339,7 @@ function performEndRound() {
   promptUI.showToast('New Round Started!');
 }
 
-// --- Tent Arrange, Chest Placement & Pick Up ---
+// --- Tent Arrange, Placement & Pick Up ---
 function cancelArrangeMode() {
   state.arrange.active = false;
   state.arrange.mode = null;
@@ -242,38 +362,52 @@ function toggleArrangeMode() {
   }
 }
 
-function startPlaceChestMode(slotIdx) {
+function startPlaceTentItemMode(slotIdx, itemId) {
   if (state.location !== 'tent' || isModalOpen()) return;
-  if (state.arrange.active && state.arrange.mode === 'place_chest' && state.arrange.chestSlotIdx === slotIdx) {
+  const targetMode = itemId === 'stove' ? 'place_stove' : 'place_chest';
+  const itemName = itemId === 'stove' ? 'Stove' : 'Chest';
+
+  if (state.arrange.active && state.arrange.mode === targetMode && state.arrange.chestSlotIdx === slotIdx) {
     cancelArrangeMode();
     return;
   }
   state.player.target = null;
   pendingInteract = null;
   state.arrange.active = true;
-  state.arrange.mode = 'place_chest';
+  state.arrange.mode = targetMode;
   state.arrange.movingObj = null;
   state.arrange.chestSlotIdx = slotIdx;
   state.arrange.hoverX = Math.floor(state.player.x);
   state.arrange.hoverY = Math.floor(state.player.y);
   state.arrange.valid = false;
-  promptUI.showToast('Tap/click an empty tile to place Chest');
+  promptUI.showToast(`Tap/click an empty tile to place ${itemName}`);
 }
 
-function pickUpEmptyChest(chestObj) {
-  if (chestObj.type !== 'chest') return;
-  if (!chestObj.container.every((s) => s === null)) {
-    promptUI.showToast('Empty the chest before taking it!');
-    return;
+function pickUpTentObject(obj) {
+  if (!obj) return;
+  if (obj.type === 'chest') {
+    if (!obj.container.every((s) => s === null)) {
+      promptUI.showToast('Empty the chest before taking it!');
+      return;
+    }
+    if (!addItem(state.inventory, 'chest', 1, false)) {
+      promptUI.showToast('Backpack is full!');
+      return;
+    }
+    state.tentObjects = state.tentObjects.filter((o) => o.id !== obj.id);
+    closeAllModals();
+    inventoryUI.render();
+    promptUI.showToast('Took Chest to Inventory');
+  } else if (obj.type === 'stove') {
+    if (!addItem(state.inventory, 'stove', 1, false)) {
+      promptUI.showToast('Backpack is full!');
+      return;
+    }
+    state.tentObjects = state.tentObjects.filter((o) => o.id !== obj.id);
+    closeAllModals();
+    inventoryUI.render();
+    promptUI.showToast('Took Stove to Inventory');
   }
-  if (!addItem(state.inventory, 'chest', 1, false)) {
-    promptUI.showToast('Backpack is full!');
-    return;
-  }
-  state.tentObjects = state.tentObjects.filter((o) => o.id !== chestObj.id);
-  closeAllModals();
-  inventoryUI.render();
-  promptUI.showToast('Took Chest to Inventory');
 }
 
 function getPointerWorldPos(e) {
@@ -303,6 +437,8 @@ function findClickedTarget(sx, sy, sceneW, sceneH) {
           hits.push({ type: 'container', ref: obj, label: 'Open Chest (E)', x: cx, y: cy, range: 1.25, sortY: obj.y + obj.h });
         } else if (obj.type === 'craft') {
           hits.push({ type: 'craft', ref: obj, label: 'Crafting Table (E)', x: cx, y: cy, range: 1.25, sortY: obj.y + obj.h });
+        } else if (obj.type === 'stove') {
+          hits.push({ type: 'stove', ref: obj, label: 'Use Stove (E)', x: cx, y: cy, range: 1.25, sortY: obj.y + obj.h });
         }
       }
     }
@@ -413,7 +549,7 @@ function findClickedTarget(sx, sy, sceneW, sceneH) {
 
 function isPendingValid(pending) {
   if (!pending) return false;
-  if (['exit', 'bed', 'container', 'craft'].includes(pending.type)) {
+  if (['exit', 'bed', 'container', 'craft', 'stove'].includes(pending.type)) {
     return state.location === 'tent';
   }
   if (pending.type === 'tent') return state.location === 'plain';
@@ -432,6 +568,7 @@ function setMoveTargetFromEvent(e) {
   };
   state.player.stuckTime = 0;
   cancelExtraction(state);
+  cancelCraftTask();
 }
 
 // Point-and-click / Touch-and-drag movement & click-to-interact
@@ -456,10 +593,12 @@ canvas.addEventListener('pointerdown', (e) => {
       state.player.target = null;
       pendingInteract = null;
       cancelExtraction(state);
+      cancelCraftTask();
       state.highlightedTarget = clickedTarget;
       triggerInteraction();
     } else {
       cancelExtraction(state);
+      cancelCraftTask();
       pendingInteract = clickedTarget;
       state.player.target = { x: clickedTarget.x, y: clickedTarget.y };
       state.player.stuckTime = 0;
@@ -482,7 +621,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (state.arrange.mode === 'move' && state.arrange.movingObj) {
       const obj = state.arrange.movingObj;
       state.arrange.valid = isPlacementValid(state, obj.w, obj.h, gx, gy, obj.id);
-    } else if (state.arrange.mode === 'place_chest') {
+    } else if (state.arrange.mode === 'place_chest' || state.arrange.mode === 'place_stove') {
       state.arrange.valid = isPlacementValid(state, 1, 1, gx, gy, null);
     }
     return;
@@ -511,23 +650,26 @@ canvas.addEventListener('click', (e) => {
   state.arrange.hoverX = gx;
   state.arrange.hoverY = gy;
 
-  if (state.arrange.mode === 'place_chest') {
+  if (state.arrange.mode === 'place_chest' || state.arrange.mode === 'place_stove') {
     if (!isPlacementValid(state, 1, 1, gx, gy, null)) {
       promptUI.showToast('Place only on empty tiles (not door or under player)');
       return;
     }
-    state.tentObjects.push({
-      id: `chest_${Date.now()}`,
-      type: 'chest',
+    const isStove = state.arrange.mode === 'place_stove';
+    const obj = {
+      id: `${isStove ? 'stove' : 'chest'}_${Date.now()}`,
+      type: isStove ? 'stove' : 'chest',
       x: gx,
       y: gy,
       w: 1,
-      h: 1,
-      container: new Array(16).fill(null)
-    });
+      h: 1
+    };
+    if (!isStove) obj.container = new Array(16).fill(null);
+
+    state.tentObjects.push(obj);
     state.inventory[state.arrange.chestSlotIdx] = null;
     cancelArrangeMode();
-    promptUI.showToast('Placed Chest!');
+    promptUI.showToast(isStove ? 'Placed Stove!' : 'Placed Chest!');
     return;
   }
 
@@ -572,6 +714,7 @@ function triggerInteraction() {
     inventoryUI.render();
   } else if (target.type === 'exit') {
     cancelArrangeMode();
+    cancelCraftTask();
     state.fadeAlpha = 1;
     state.location = 'plain';
     state.player.x = state.world.tent.x + 1.0;
@@ -593,6 +736,10 @@ function triggerInteraction() {
     input.clear();
     state.player.target = null;
     craftingUI.open();
+  } else if (target.type === 'stove') {
+    input.clear();
+    state.player.target = null;
+    stoveUI.open(target.ref);
   } else if (target.type === 'stone') {
     if (getBestToolTier(state, 'mining') < 1) {
       promptUI.showToast('Equip a Pickaxe to mine!');
@@ -617,7 +764,14 @@ function triggerInteraction() {
   }
 }
 
-input.onPress('KeyE', triggerInteraction);
+input.onPress('KeyE', () => {
+  if (!state.started) return;
+  if (inventoryUI.isContainerOpen()) {
+    inventoryUI.depositResources();
+    return;
+  }
+  triggerInteraction();
+});
 input.onPress('KeyB', toggleArrangeMode);
 input.onPress('Escape', () => {
   if (state.arrange.active) cancelArrangeMode();
@@ -688,6 +842,7 @@ function update(dt) {
   if (!state.started) return;
 
   updateResourceRegen(state.world, dt);
+  updateCraftTask(dt);
 
   hudTick += dt;
   if (hudTick >= 0.25) {
@@ -706,7 +861,10 @@ function update(dt) {
   const boxes = getSolidBoxes(state.location, state.world, state.tentObjects);
 
   const moved = updatePlayer(state.player, input, boxes, maxW, maxH, maxSpeed, dt);
-  if (moved) cancelExtraction(state);
+  if (moved) {
+    cancelExtraction(state);
+    cancelCraftTask();
+  }
 
   if (pendingInteract) {
     if (!isPendingValid(pendingInteract)) {
@@ -755,7 +913,7 @@ function update(dt) {
   camera.follow(targetCamX, targetCamY, dt);
 
   const closest = findClosestInteractable(state);
-  promptUI.updatePrompt(closest, state.extraction.active || state.arrange.active);
+  promptUI.updatePrompt(closest, state.extraction.active || state.craftTask.active || state.arrange.active);
 }
 
 function render() {

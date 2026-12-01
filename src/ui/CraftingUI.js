@@ -6,7 +6,7 @@ import {
   getAllResourceSources,
   countIngredientAcrossSources,
   canCraftFromSources,
-  craftRecipe
+  canStartCraftRecipe
 } from '../systems/InventorySystem.js';
 import {
   getNextTentUpgrade,
@@ -20,18 +20,29 @@ const TABLE_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#a47148" st
 const CHECK_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
 export class CraftingUI {
-  constructor(state, onCrafted, onNotify) {
+  constructor(state, onStartCraft, onCancelCraft, onUpgraded, onNotify) {
     this.state = state;
-    this.onCrafted = onCrafted;
+    this.onStartCraft = onStartCraft;
+    this.onCancelCraft = onCancelCraft;
+    this.onUpgraded = onUpgraded;
     this.onNotify = onNotify;
     this.modalOverlay = document.getElementById('modalOverlay');
     this.craftModal = document.getElementById('craftModal');
     this.recipeListEl = document.getElementById('recipeList');
     this.upgradeBoxEl = document.getElementById('upgradeBox');
+    this.progressBoxEl = document.getElementById('craftProgressBox');
+    this.progressLabelEl = document.getElementById('craftProgressLabel');
+    this.progressTimerEl = document.getElementById('craftProgressTimer');
+    this.progressFillEl = document.getElementById('craftProgressFill');
+    this.cancelBtn = document.getElementById('craftCancelBtn');
     this.filterTabs = Array.from(document.querySelectorAll('#craftFilterTabs .modal-tab-btn'));
     this.skillTabs = Array.from(document.querySelectorAll('#craftSkillTabs .modal-tab-btn'));
     this.filterMode = 'available';
     this.activeSkillTab = 'mining';
+
+    this.cancelBtn.addEventListener('click', () => {
+      if (this.onCancelCraft) this.onCancelCraft();
+    });
 
     for (const btn of this.filterTabs) {
       btn.addEventListener('click', () => {
@@ -76,6 +87,28 @@ export class CraftingUI {
 
   isOpen() {
     return this.craftModal.style.display === 'flex' && this.modalOverlay.classList.contains('visible');
+  }
+
+  updateProgress(task) {
+    if (task?.active && task.mode === 'craft') {
+      const pct = Math.min(100, Math.max(0, task.progress * 100));
+      const rem = Math.max(0, (1 - Math.min(1, task.progress)) * task.duration);
+      this.progressBoxEl.classList.add('active');
+      this.progressLabelEl.textContent = `Crafting ${task.label}...`;
+      this.progressLabelEl.className = 'req-ok';
+      this.progressTimerEl.textContent = `${rem.toFixed(1)}s`;
+      this.progressTimerEl.className = 'req-ok';
+      this.progressFillEl.style.width = `${pct}%`;
+      this.cancelBtn.style.display = 'inline-block';
+    } else {
+      this.progressBoxEl.classList.remove('active');
+      this.progressLabelEl.textContent = 'Select an item to craft';
+      this.progressLabelEl.className = 'muted';
+      this.progressTimerEl.textContent = '';
+      this.progressTimerEl.className = 'muted';
+      this.progressFillEl.style.width = '0%';
+      this.cancelBtn.style.display = 'none';
+    }
   }
 
   getIngredientIconId(ing) {
@@ -142,8 +175,13 @@ export class CraftingUI {
     const hasTable = tableLvl >= reqTable;
     const hasSkill = !r.reqSkill ||
       getEffectiveSkillLevel(this.state, r.reqSkill.id) >= r.reqSkill.level;
+    const hasCooking = !r.requiresCookingUnlocked || Boolean(this.state.mastery?.cookingUnlocked);
 
     const owned = countIngredientAcrossSources(sources, { id: r.output });
+
+    const cookReqHtml = this.filterMode === 'all' && r.requiresCookingUnlocked && !hasCooking
+      ? `<span class="ing-chip req-miss" title="Unlock Cooking in Fishing Mastery">Cook</span>`
+      : '';
 
     const tableReqHtml = this.filterMode === 'all' && reqTable > 1
       ? `<span class="ing-chip ${hasTable ? 'req-ok' : 'req-miss'}" title="Table Level ${reqTable}">T.${reqTable}</span>`
@@ -162,34 +200,19 @@ export class CraftingUI {
       ${renderItemSvg(r.output)}
       <div class="recipe-text">
         <div class="recipe-name">${itemDef.name}${owned > 0 ? ` <span class="owned-badge">×${owned}</span>` : ''}</div>
-        <div class="recipe-req">${tableReqHtml}${skillReqHtml}${this.renderIngredientsHtml(r.ingredients, sources)}</div>
+        <div class="recipe-req">${cookReqHtml}${tableReqHtml}${skillReqHtml}${this.renderIngredientsHtml(r.ingredients, sources)}</div>
       </div>
     `;
 
     const btn = document.createElement('button');
     btn.className = 'craft-btn';
     btn.textContent = 'Craft';
-    btn.disabled = !hasTable || !hasSkill || !canCraftFromSources(sources, r.ingredients);
+    btn.disabled = Boolean(this.state.craftTask?.active) || !canStartCraftRecipe(this.state, r).ok;
     btn.addEventListener('click', () => {
-      const res = craftRecipe(this.state, r);
-      if (res.ok) {
-        this.render();
-        this.onCrafted(res.xpGrants);
-        const levelUps = (res.xpGrants || []).filter((g) => g.levelResult?.leveledUp);
-        if (levelUps.length > 0) {
-          const lvlMsg = levelUps
-            .map((g) => `${SKILLS[g.skillId].name} Lv.${g.levelResult.newLevel}`)
-            .join(', ');
-          this.onNotify(`Crafted ${itemDef.name}! Reached ${lvlMsg}!`);
-        } else if (res.xpGrants?.length === 1) {
-          const g = res.xpGrants[0];
-          this.onNotify(`Crafted ${itemDef.name}! (+${g.xp} ${SKILLS[g.skillId].name} XP)`);
-        } else if (res.xpGrants?.length > 1) {
-          this.onNotify(`Crafted ${itemDef.name}! (+${res.xpGrants[0].xp} All Skills XP)`);
-        } else {
-          this.onNotify(`Crafted ${itemDef.name}!`);
-        }
-      } else if (res.reason === 'full') {
+      const check = canStartCraftRecipe(this.state, r);
+      if (check.ok) {
+        this.onStartCraft(r);
+      } else if (check.reason === 'full') {
         this.onNotify('Backpack is full!');
       }
     });
@@ -215,7 +238,7 @@ export class CraftingUI {
         () => {
           if (upgradeTent(this.state)) {
             this.render();
-            this.onCrafted([]);
+            this.onUpgraded();
             this.onNotify(`Upgraded to ${nextTent.label}!`);
           }
         }
@@ -233,7 +256,7 @@ export class CraftingUI {
         () => {
           if (upgradeCraftingTable(this.state)) {
             this.render();
-            this.onCrafted([]);
+            this.onUpgraded();
             this.onNotify(`Upgraded to ${nextTable.label}!`);
           }
         }
@@ -255,8 +278,9 @@ export class CraftingUI {
       const hasTable = tableLvl >= reqTable;
       const hasSkill = !r.reqSkill ||
         getEffectiveSkillLevel(this.state, r.reqSkill.id) >= r.reqSkill.level;
+      const hasCooking = !r.requiresCookingUnlocked || Boolean(this.state.mastery?.cookingUnlocked);
 
-      if (this.filterMode === 'available' && (!hasTable || !hasSkill)) {
+      if (this.filterMode === 'available' && (!hasTable || !hasSkill || !hasCooking)) {
         continue;
       }
 
@@ -268,6 +292,7 @@ export class CraftingUI {
     const qualities = Object.keys(byQuality).map(Number).sort((a, b) => a - b);
     if (qualities.length === 0) {
       this.recipeListEl.innerHTML = '<div class="muted" style="grid-column: 1 / -1;">No available recipes.</div>';
+      this.updateProgress(this.state.craftTask);
       return;
     }
 
@@ -285,5 +310,7 @@ export class CraftingUI {
         );
       }
     }
+
+    this.updateProgress(this.state.craftTask);
   }
 }

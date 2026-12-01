@@ -1,5 +1,5 @@
 import { ITEMS, isStackableInInventory, isStackableInContainer } from '../data/items.js';
-import { getEffectiveSkillLevel } from './MasterySystem.js';
+import { getEffectiveSkillLevel, getBonusResourceChance } from './MasterySystem.js';
 import { grantSkillXp } from './SkillsSystem.js';
 
 export const EQUIPMENT_SLOTS = ['head', 'body', 'legs', 'rightHand', 'leftHand', 'bag1', 'bag2', 'bag3'];
@@ -224,6 +224,9 @@ export function getAllResourceSources(state) {
 }
 
 function resolveIngredientSpec(ing) {
+  if (ing.exact) {
+    return { id: ing.id, count: ing.count };
+  }
   if (ing.category) {
     return { category: ing.category, minTier: ing.minTier || 1, count: ing.count };
   }
@@ -304,11 +307,13 @@ export function consumeFromSources(sources, itemId, amount) {
   return consumeIngredientFromSources(sources, { id: itemId, count: amount });
 }
 
-export function craftRecipe(state, recipe) {
+export function canStartCraftRecipe(state, recipe) {
+  if (recipe.requiresCookingUnlocked && !state.mastery?.cookingUnlocked) {
+    return { ok: false, reason: 'locked' };
+  }
   if ((state.craftingTableLevel || 1) < (recipe.minTableLevel || 1)) {
     return { ok: false, reason: 'table' };
   }
-
   if (recipe.reqSkill) {
     const lvl = getEffectiveSkillLevel(state, recipe.reqSkill.id);
     if (lvl < recipe.reqSkill.level) return { ok: false, reason: 'skill' };
@@ -343,7 +348,15 @@ export function craftRecipe(state, recipe) {
   if (!simReplacedHand && !addItem(simSources[0], recipe.output, recipe.count, false)) {
     return { ok: false, reason: 'full' };
   }
+  return { ok: true };
+}
 
+export function craftRecipe(state, recipe) {
+  const check = canStartCraftRecipe(state, recipe);
+  if (!check.ok) return check;
+
+  const sources = getAllResourceSources(state);
+  const itemDef = ITEMS[recipe.output];
   const realHadRight = Boolean(state.equipment?.rightHand);
   const realHadLeft = Boolean(state.equipment?.leftHand);
 
@@ -374,5 +387,62 @@ export function craftRecipe(state, recipe) {
     }
   }
 
-  return { ok: true, xpGrants };
+  return { ok: true, count: recipe.count, xpGrants };
+}
+
+export function canStartCookRecipe(state, recipe) {
+  if (!state.mastery?.cookingUnlocked) {
+    return { ok: false, reason: 'locked' };
+  }
+  if ((state.stoveLevel || 1) < (recipe.minStoveLevel || 1)) {
+    return { ok: false, reason: 'stove' };
+  }
+  if (recipe.reqSkill) {
+    const lvl = getEffectiveSkillLevel(state, recipe.reqSkill.id);
+    if (lvl < recipe.reqSkill.level) return { ok: false, reason: 'skill' };
+  }
+
+  const sources = getAllResourceSources(state);
+  if (!canCraftFromSources(sources, recipe.ingredients)) return { ok: false, reason: 'missing' };
+
+  const simSources = sources.map((grid) => grid.map((s) => (s ? { ...s } : null)));
+  for (const ing of recipe.ingredients) {
+    consumeIngredientFromSources(simSources, ing);
+  }
+  if (!addItem(simSources[0], recipe.output, recipe.count, false)) {
+    return { ok: false, reason: 'full' };
+  }
+  return { ok: true };
+}
+
+export function cookRecipe(state, recipe) {
+  const check = canStartCookRecipe(state, recipe);
+  if (!check.ok) return check;
+
+  const sources = getAllResourceSources(state);
+  for (const ing of recipe.ingredients) {
+    consumeIngredientFromSources(sources, ing);
+  }
+
+  addItem(state.inventory, recipe.output, recipe.count, false);
+
+  const bonusPct = getBonusResourceChance(state, 'cooking');
+  const extraRolls = Math.floor(bonusPct / 100) + (Math.random() < (bonusPct % 100) / 100 ? 1 : 0);
+  let bonusAdded = 0;
+  for (let i = 0; i < extraRolls; i++) {
+    if (addItem(state.inventory, recipe.output, 1, false)) {
+      bonusAdded++;
+    } else {
+      break;
+    }
+  }
+
+  const xp = recipe.xp || 0;
+  const xpGrants = [];
+  if (xp > 0) {
+    const levelResult = grantSkillXp(state, 'cooking', xp);
+    xpGrants.push({ skillId: 'cooking', xp, levelResult });
+  }
+
+  return { ok: true, count: recipe.count + bonusAdded, xpGrants };
 }

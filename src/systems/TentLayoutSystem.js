@@ -1,4 +1,4 @@
-import { TENT_LEVELS, CRAFTING_TABLE_LEVELS } from '../config.js';
+import { TENT_LEVELS, CRAFTING_TABLE_LEVELS, STOVE_LEVELS } from '../config.js';
 import { rectsOverlap } from '../engine/Collision.js';
 import { canCraftFromSources, consumeIngredientFromSources, getAllResourceSources } from './InventorySystem.js';
 
@@ -66,5 +66,24 @@ export function upgradeCraftingTable(state) {
   }
 
   state.craftingTableLevel = next.level;
+  return true;
+}
+
+export function getNextStoveUpgrade(state) {
+  return STOVE_LEVELS.find((lvl) => lvl.level === (state.stoveLevel || 1) + 1) || null;
+}
+
+export function upgradeStove(state) {
+  const next = getNextStoveUpgrade(state);
+  if (!next) return false;
+
+  const sources = getAllResourceSources(state);
+  if (!canCraftFromSources(sources, next.cost)) return false;
+
+  for (const ing of next.cost) {
+    consumeIngredientFromSources(sources, ing);
+  }
+
+  state.stoveLevel = next.level;
   return true;
 }

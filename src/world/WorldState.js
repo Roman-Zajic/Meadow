@@ -26,6 +26,7 @@ export function createInitialState() {
     tentReturnY: 20.5,
     tentLevel: 1,
     craftingTableLevel: 1,
+    stoveLevel: 1,
     tentSize: { w: 4, h: 4 },
     tentObjects: createDefaultTentObjects(),
     skills: createInitialSkills(),
@@ -46,9 +47,17 @@ export function createInitialState() {
       x: 0,
       y: 0
     },
+    craftTask: {
+      active: false,
+      mode: null, // 'craft' | 'cook'
+      recipe: null,
+      label: '',
+      progress: 0,
+      duration: CONFIG.CRAFTING_SECONDS
+    },
     arrange: {
       active: false,
-      mode: null,       // 'move' | 'place_chest'
+      mode: null,       // 'move' | 'place_chest' | 'place_stove'
       movingObj: null,
       chestSlotIdx: -1,
       hoverX: 0,

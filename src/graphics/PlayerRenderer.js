@@ -63,11 +63,12 @@ export function drawGhostPlayer(ctx, player, extraction, camera, viewW, viewH, t
   }
   ctx.restore();
 
-  if (extraction.active) {
+  if (extraction?.active) {
     const barW = 46;
     const barH = 7;
     const bx = bodyPos.x - barW * 0.5;
     const by = bodyPos.y - 48;
+    const remSec = Math.max(0, (1 - Math.min(1, extraction.progress)) * (extraction.duration || 0));
 
     ctx.fillStyle = 'rgba(12, 18, 14, 0.85)';
     ctx.beginPath();
@@ -78,5 +79,10 @@ export function drawGhostPlayer(ctx, player, extraction, camera, viewW, viewH, t
     ctx.beginPath();
     ctx.roundRect(bx, by, barW * Math.min(1, extraction.progress), barH, 3);
     ctx.fill();
+
+    ctx.fillStyle = '#edf5ee';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${remSec.toFixed(1)}s`, bodyPos.x, by - 4);
   }
 }

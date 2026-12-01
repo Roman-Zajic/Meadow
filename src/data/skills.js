@@ -3,10 +3,11 @@ import { MATERIALS_BY_CATEGORY, TOOLS_BY_SKILL } from './items.js';
 export const SKILLS = {
   woodcutting: { id: 'woodcutting', name: 'Woodcutting', categories: ['wood', 'timber'] },
   mining:      { id: 'mining',      name: 'Mining',      categories: ['stone', 'block'] },
-  fishing:     { id: 'fishing',     name: 'Fishing',     categories: ['fish'] }
+  fishing:     { id: 'fishing',     name: 'Fishing',     categories: ['fish'] },
+  cooking:     { id: 'cooking',     name: 'Cooking',     categories: ['cooked_fish', 'fish_dish'] }
 };
 
-export const SKILL_ORDER = ['woodcutting', 'mining', 'fishing'];
+export const SKILL_ORDER = ['woodcutting', 'mining', 'fishing', 'cooking'];
 
 export function xpForNextLevel(level) {
   return Math.floor(40 + level * 12 + level * level * 0.4);
@@ -25,7 +26,8 @@ export function getSkillUnlocks(skillId) {
         itemId: mat.id,
         itemName: mat.name,
         tier: mat.tier,
-        xp: mat.xp || null
+        xp: mat.xp || null,
+        stoveLevel: (cat === 'cooked_fish' || cat === 'fish_dish') ? mat.tier : null
       });
     }
   }

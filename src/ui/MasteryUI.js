@@ -6,12 +6,15 @@ import {
   BONUS_CHANCE_PERKS,
   getStartToolCost,
   getStartBagCost,
+  getStartStoveCost,
   getBonusResourceChance,
   getRoundMasteryGain,
   buyPermLevel,
   buyBonusChance,
   buyStartTool,
-  buyStartBag
+  buyStartBag,
+  buyUnlockCooking,
+  buyStartStove
 } from '../systems/MasterySystem.js';
 
 const LEVEL_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#8ce99a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>`;
@@ -85,17 +88,20 @@ export class MasteryUI {
     this.modalOverlay.classList.add('visible');
 
     const gains = getRoundMasteryGain(this.state);
-    this.endRoundSummaryEl.innerHTML = SKILL_ORDER.map((k) => {
-      const effective = getEffectiveSkillLevel(this.state, k);
-      const perm = this.state.mastery?.permLevels?.[k] ?? 0;
-      const permTag = perm > 0 ? ` (+${perm})` : '';
-      return `
-        <div class="skill-stat-row">
-          <span>${SKILLS[k].name} (Lv. ${effective}${permTag})</span>
-          <span class="req-ok">+${gains[k]} pt${gains[k] === 1 ? '' : 's'}</span>
-        </div>
-      `;
-    }).join('');
+    const unlockedCooking = Boolean(this.state.mastery?.cookingUnlocked);
+    this.endRoundSummaryEl.innerHTML = SKILL_ORDER
+      .filter((k) => k !== 'cooking' || unlockedCooking)
+      .map((k) => {
+        const effective = getEffectiveSkillLevel(this.state, k);
+        const perm = this.state.mastery?.permLevels?.[k] ?? 0;
+        const permTag = perm > 0 ? ` (+${perm})` : '';
+        return `
+          <div class="skill-stat-row">
+            <span>${SKILLS[k].name} (Lv. ${effective}${permTag})</span>
+            <span class="req-ok">+${gains[k]} pt${gains[k] === 1 ? '' : 's'}</span>
+          </div>
+        `;
+      }).join('');
   }
 
   open() {
@@ -161,12 +167,13 @@ export class MasteryUI {
 
   render() {
     const m = this.state.mastery;
-    const pts = m?.points || { woodcutting: 0, mining: 0, fishing: 0 };
+    const pts = m?.points || { woodcutting: 0, mining: 0, fishing: 0, cooking: 0 };
 
     const skillBadges = [
-      { id: 'mining', label: 'Mining', icon: renderItemSvg('pickaxe_3') },
-      { id: 'fishing', label: 'Fishing', icon: renderItemSvg('rod_3') },
-      { id: 'woodcutting', label: 'Wood', icon: renderItemSvg('hatchet_3') }
+      { id: 'mining', label: 'Mine', icon: renderItemSvg('pickaxe_3') },
+      { id: 'fishing', label: 'Fish', icon: renderItemSvg('rod_3') },
+      { id: 'woodcutting', label: 'Wood', icon: renderItemSvg('hatchet_3') },
+      { id: 'cooking', label: 'Cook', icon: renderItemSvg('stove') }
     ];
 
     this.pointsBarEl.innerHTML = skillBadges.map((s) => {
@@ -187,6 +194,11 @@ export class MasteryUI {
 
     if (this.activeTab === 'backpack') {
       this.renderBackpackTab(pts);
+      return;
+    }
+
+    if (this.activeTab === 'cooking') {
+      this.renderCookingTab(pts);
       return;
     }
 
@@ -221,6 +233,25 @@ export class MasteryUI {
           }
         }
       }));
+
+      if (skillId === 'fishing' && !m.cookingUnlocked) {
+        this.appendSectionTitle('Skill Unlock');
+        this.listEl.appendChild(this.createRow({
+          iconHtml: renderItemSvg('stove'),
+          title: 'Unlock Cooking',
+          subtitle: `<span class="${pts >= 1 ? 'req-ok' : 'req-miss'}">1 pt</span>`,
+          btnLabel: 'Unlock',
+          disabled: pts < 1,
+          onClick: () => {
+            const res = buyUnlockCooking(this.state);
+            if (res.ok) {
+              this.render();
+              this.onUpgraded();
+              this.onNotify('Unlocked Cooking skill!');
+            }
+          }
+        }));
+      }
 
       const availPerks = BONUS_CHANCE_PERKS.filter((p) => !m.bonusChances[skillId]?.[p.id]);
       if (availPerks.length > 0) {
@@ -288,6 +319,18 @@ export class MasteryUI {
         }));
       }
 
+      if (skillId === 'fishing' && m.cookingUnlocked) {
+        renderedAny = true;
+        this.appendSectionTitle('Skill Unlock');
+        this.listEl.appendChild(this.createRow({
+          iconHtml: renderItemSvg('stove'),
+          title: 'Cooking',
+          statusIcon: CHECK_ICON_SVG,
+          statusClass: 'req-ok',
+          statusTitle: 'Owned'
+        }));
+      }
+
       const ownedPerks = BONUS_CHANCE_PERKS.filter((p) => Boolean(m.bonusChances[skillId]?.[p.id]));
       if (ownedPerks.length > 0) {
         renderedAny = true;
@@ -327,8 +370,165 @@ export class MasteryUI {
     }
   }
 
+  renderCookingTab(pts) {
+    const m = this.state.mastery;
+    const cookPts = pts.cooking ?? 0;
+    const fishPts = pts.fishing ?? 0;
+
+    if (!m.cookingUnlocked) {
+      if (this.filterMode === 'available') {
+        this.appendSectionTitle('Unlock Cooking (Costs Fishing Mastery)');
+        this.listEl.appendChild(this.createRow({
+          iconHtml: renderItemSvg('stove'),
+          title: 'Unlock Cooking',
+          subtitle: `<span class="ing-chip ${fishPts >= 1 ? 'req-ok' : 'req-miss'}" title="Fishing Mastery Points">${renderItemSvg('rod_1')}1 pt</span>`,
+          btnLabel: 'Unlock',
+          disabled: fishPts < 1,
+          onClick: () => {
+            const res = buyUnlockCooking(this.state);
+            if (res.ok) {
+              this.render();
+              this.onUpgraded();
+              this.onNotify('Unlocked Cooking skill!');
+            }
+          }
+        }));
+      } else {
+        this.listEl.innerHTML = '<div class="muted" style="grid-column: 1 / -1;">Cooking not unlocked yet.</div>';
+      }
+      return;
+    }
+
+    const currPerm = m.permLevels.cooking ?? 0;
+    const permCost = getPermLevelCost(currPerm);
+    const currStoveTier = m.startStoveTier || 0;
+    let renderedAny = false;
+
+    if (this.filterMode === 'available') {
+      renderedAny = true;
+      this.appendSectionTitle('Permanent Level');
+      this.listEl.appendChild(this.createRow({
+        iconHtml: LEVEL_ICON_SVG,
+        title: '+1 Cooking',
+        badge: currPerm > 0 ? `+${currPerm}` : '',
+        subtitle: `<span class="${cookPts >= permCost ? 'req-ok' : 'req-miss'}">${permCost} pt${permCost === 1 ? '' : 's'}</span>`,
+        btnLabel: 'Upgrade',
+        disabled: cookPts < permCost,
+        onClick: () => {
+          const res = buyPermLevel(this.state, 'cooking');
+          if (res.ok) {
+            this.render();
+            this.onUpgraded();
+            this.onNotify(`Cooking Permanent Level is now +${res.newPerm}!`);
+          }
+        }
+      }));
+
+      const availPerks = BONUS_CHANCE_PERKS.filter((p) => !m.bonusChances.cooking?.[p.id]);
+      if (availPerks.length > 0) {
+        const currBonus = getBonusResourceChance(this.state, 'cooking');
+        this.appendSectionTitle(`Extra Yield (+${currBonus}%)`);
+        for (const perk of availPerks) {
+          this.listEl.appendChild(this.createRow({
+            iconHtml: YIELD_ICON_SVG,
+            title: `+${perk.pct}% Yield`,
+            subtitle: `<span class="${cookPts >= perk.cost ? 'req-ok' : 'req-miss'}">${perk.cost} pts</span>`,
+            btnLabel: 'Unlock',
+            disabled: cookPts < perk.cost,
+            onClick: () => {
+              const res = buyBonusChance(this.state, 'cooking', perk.id);
+              if (res.ok) {
+                this.render();
+                this.onUpgraded();
+                this.onNotify(`Unlocked +${perk.pct}% Cooking resource chance!`);
+              }
+            }
+          }));
+        }
+      }
+
+      if (currStoveTier < 10) {
+        this.appendSectionTitle('Starting Stove (Costs Fishing Mastery)');
+        for (let tier = currStoveTier + 1; tier <= 10; tier++) {
+          const isNext = tier === currStoveTier + 1;
+          const cost = getStartStoveCost(tier);
+
+          this.listEl.appendChild(this.createRow({
+            iconHtml: renderItemSvg('stove'),
+            title: tier === 1 ? 'Basic Stove' : `Stove Lv.${tier}`,
+            badge: `Lv.${tier}`,
+            subtitle: `<span class="ing-chip ${fishPts >= cost ? 'req-ok' : 'req-miss'}" title="Fishing Mastery Points">${renderItemSvg('rod_1')}${cost}</span>`,
+            btnLabel: isNext ? 'Unlock' : null,
+            disabled: fishPts < cost,
+            statusIcon: isNext ? '' : LOCK_ICON_SVG,
+            statusClass: 'muted',
+            statusTitle: 'Locked',
+            onClick: () => {
+              const res = buyStartStove(this.state);
+              if (res.ok) {
+                this.render();
+                this.onUpgraded();
+                this.onNotify(`Unlocked starting Stove Lv.${res.tier}!`);
+              }
+            }
+          }));
+        }
+      }
+    } else {
+      if (currPerm > 0) {
+        renderedAny = true;
+        this.appendSectionTitle('Permanent Level');
+        this.listEl.appendChild(this.createRow({
+          iconHtml: LEVEL_ICON_SVG,
+          title: 'Cooking Level',
+          badge: `+${currPerm}`,
+          statusIcon: CHECK_ICON_SVG,
+          statusClass: 'req-ok',
+          statusTitle: 'Owned'
+        }));
+      }
+
+      const ownedPerks = BONUS_CHANCE_PERKS.filter((p) => Boolean(m.bonusChances.cooking?.[p.id]));
+      if (ownedPerks.length > 0) {
+        renderedAny = true;
+        this.appendSectionTitle(`Extra Yield (+${getBonusResourceChance(this.state, 'cooking')}%)`);
+        for (const perk of ownedPerks) {
+          this.listEl.appendChild(this.createRow({
+            iconHtml: YIELD_ICON_SVG,
+            title: `+${perk.pct}% Yield`,
+            statusIcon: CHECK_ICON_SVG,
+            statusClass: 'req-ok',
+            statusTitle: 'Owned'
+          }));
+        }
+      }
+
+      if (currStoveTier > 0) {
+        renderedAny = true;
+        this.appendSectionTitle('Starting Stove');
+        for (let tier = 1; tier <= currStoveTier; tier++) {
+          this.listEl.appendChild(this.createRow({
+            iconHtml: renderItemSvg('stove'),
+            title: tier === 1 ? 'Basic Stove' : `Stove Lv.${tier}`,
+            badge: `Lv.${tier}`,
+            statusIcon: CHECK_ICON_SVG,
+            statusClass: 'req-ok',
+            statusTitle: 'Owned'
+          }));
+        }
+      }
+    }
+
+    if (!renderedAny) {
+      this.listEl.innerHTML = `<div class="muted" style="grid-column: 1 / -1;">${
+        this.filterMode === 'purchased' ? 'No owned perks yet.' : 'All perks unlocked!'
+      }</div>`;
+    }
+  }
+
   renderBackpackTab(pts) {
     const currBagTier = this.state.mastery.startBagTier || 0;
+    const bagSkills = ['woodcutting', 'mining', 'fishing'];
 
     if (this.filterMode === 'available') {
       const availBags = BACKPACK_TIERS.filter((bp) => bp.tier > currBagTier);
@@ -337,12 +537,12 @@ export class MasteryUI {
         return;
       }
 
-      this.appendSectionTitle('Starting Backpacks (Top 3 Equipped · Costs All 3 Skills)');
+      this.appendSectionTitle('Starting Backpacks (Top 3 Equipped · Costs Wood/Mine/Fish)');
       for (const bp of availBags) {
         const tier = bp.tier;
         const isNext = tier === currBagTier + 1;
         const cost = getStartBagCost(tier);
-        const canAfford = SKILL_ORDER.every((k) => (pts[k] ?? 0) >= cost);
+        const canAfford = bagSkills.every((k) => (pts[k] ?? 0) >= cost);
 
         this.listEl.appendChild(this.createRow({
           iconHtml: renderItemSvg(bp.id),
