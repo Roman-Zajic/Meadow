@@ -17,7 +17,7 @@ const timberRecipes = TIMBER_TIERS.map((t, idx) => ({
   minTableLevel: t.tier,
   reqSkill: { id: 'woodcutting', level: t.unlockLevel },
   xp: (WOOD_TIERS[idx]?.xp ?? 25) * 4,
-  ingredients: [{ id: t.sourceId, count: 10, exact: true }]
+  ingredients: [{ id: t.sourceId, count: 10 }]
 }));
 
 const blockRecipes = BLOCK_TIERS.map((b, idx) => ({
@@ -27,7 +27,7 @@ const blockRecipes = BLOCK_TIERS.map((b, idx) => ({
   minTableLevel: b.tier,
   reqSkill: { id: 'mining', level: b.unlockLevel },
   xp: (STONE_TIERS[idx]?.xp ?? 25) * 4,
-  ingredients: [{ id: b.sourceId, count: 10, exact: true }]
+  ingredients: [{ id: b.sourceId, count: 10 }]
 }));
 
 const starterToolRecipes = [

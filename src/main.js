@@ -190,6 +190,11 @@ modalOverlay.addEventListener('click', (e) => {
 });
 
 // --- Timed Crafting & Cooking ---
+function isSingleCraftRecipe(recipe) {
+  const def = ITEMS[recipe?.output];
+  return Boolean(def?.toolSkill || recipe?.output === 'chest' || recipe?.output === 'stove');
+}
+
 function cancelCraftTask() {
   if (state.craftTask?.active) {
     state.craftTask.active = false;
@@ -262,11 +267,13 @@ function updateCraftTask(dt) {
       promptUI.showToast(`${mode === 'cook' ? 'Cooked' : 'Crafted'} ${itemDef.name}!`);
     }
 
-    const nextCheck = mode === 'cook'
-      ? canStartCookRecipe(state, recipe)
-      : canStartCraftRecipe(state, recipe);
+    const nextCheck = !isSingleCraftRecipe(recipe) && (
+      mode === 'cook'
+        ? canStartCookRecipe(state, recipe)
+        : canStartCraftRecipe(state, recipe)
+    );
 
-    if (nextCheck.ok) {
+    if (nextCheck && nextCheck.ok) {
       task.progress = 0;
     } else {
       task.active = false;

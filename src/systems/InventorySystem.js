@@ -286,8 +286,8 @@ export function consumeIngredientFromSources(sources, ing) {
   }
 
   const startTier = spec.minTier || 1;
-  for (const grid of sources) {
-    for (let tier = startTier; tier <= 10 && remaining > 0; tier++) {
+  for (let tier = startTier; tier <= 10 && remaining > 0; tier++) {
+    for (const grid of sources) {
       for (let i = 0; i < grid.length && remaining > 0; i++) {
         const slot = grid[i];
         const def = slot ? ITEMS[slot.id] : null;

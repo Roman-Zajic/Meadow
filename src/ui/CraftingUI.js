@@ -127,8 +127,11 @@ export class CraftingUI {
       const cls = have >= ing.count ? 'req-ok' : 'req-miss';
       const iconId = this.getIngredientIconId(ing);
       const iconHtml = iconId ? renderItemSvg(iconId) : '';
-      const plus = ing.category && (ing.minTier || 1) > 1 ? '+' : '';
-      return `<span class="ing-chip ${cls}" title="${name}">${iconHtml}${plus}${have}/${ing.count}</span>`;
+      const ingDef = ing.id ? ITEMS[ing.id] : null;
+      const allowsHigher = !ing.exact && (Boolean(ing.category) || Boolean(ingDef?.category && ingDef?.tier));
+      const plus = allowsHigher ? '+' : '';
+      const title = allowsHigher && ing.id ? `${name} (or higher)` : name;
+      return `<span class="ing-chip ${cls}" title="${title}">${iconHtml}${plus}${have}/${ing.count}</span>`;
     }).join('');
   }
 
