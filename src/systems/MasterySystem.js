@@ -156,42 +156,42 @@ function grantOrUpgradeStartingTool(state, skillId, tier) {
   addItem(state.inventory, newTool.id, 1, false);
 }
 
-function grantOrUpgradeStartingBag(state, tier) {
-  if (tier <= 0) return;
-  const bagId = `backpack_${tier}`;
+function equipTopThreeBags(state, bagPool) {
   const eq = state.equipment;
   if (!eq) return;
 
-  const alreadyHas = ['bag1', 'bag2', 'bag3'].some((k) => {
-    const id = eq[k]?.id;
-    return id && id !== 'backpack_starter' && (ITEMS[id]?.tier || 0) >= tier;
-  });
-  if (alreadyHas) return;
+  const sorted = [...bagPool]
+    .filter((b) => b && ITEMS[b.id]?.bagRows)
+    .sort((a, b) => {
+      const rowsDiff = (ITEMS[b.id]?.bagRows || 0) - (ITEMS[a.id]?.bagRows || 0);
+      if (rowsDiff !== 0) return rowsDiff;
+      return (b.id === 'backpack_starter' ? 1 : 0) - (a.id === 'backpack_starter' ? 1 : 0);
+    });
 
-  let targetKey = null;
-  for (const k of ['bag2', 'bag3', 'bag1']) {
-    if (!eq[k]) {
-      targetKey = k;
-      break;
+  eq.bag1 = sorted[0] ? { id: sorted[0].id, count: 1 } : null;
+  eq.bag2 = sorted[1] ? { id: sorted[1].id, count: 1 } : null;
+  eq.bag3 = sorted[2] ? { id: sorted[2].id, count: 1 } : null;
+
+  const newCap = Math.max(4, getInventoryCapacity(eq));
+  state.inventory = resizeInventory(state.inventory, newCap);
+}
+
+function grantOrUpgradeStartingBag(state, tier) {
+  if (tier <= 0) return;
+  const eq = state.equipment;
+  if (!eq) return;
+
+  const currentBags = ['bag1', 'bag2', 'bag3'].map((k) => eq[k]).filter(Boolean);
+  const pool = [...currentBags];
+
+  for (let t = 1; t <= tier; t++) {
+    const bagId = `backpack_${t}`;
+    if (!pool.some((b) => b.id === bagId)) {
+      pool.push({ id: bagId, count: 1 });
     }
   }
-  if (!targetKey) {
-    for (const k of ['bag2', 'bag3']) {
-      const id = eq[k]?.id;
-      if (id && id !== 'backpack_starter' && (ITEMS[id]?.tier || 0) < tier) {
-        targetKey = k;
-        break;
-      }
-    }
-  }
 
-  if (targetKey) {
-    eq[targetKey] = { id: bagId, count: 1 };
-    const newCap = Math.max(4, getInventoryCapacity(eq));
-    state.inventory = resizeInventory(state.inventory, newCap);
-  } else {
-    addItem(state.inventory, bagId, 1, false);
-  }
+  equipTopThreeBags(state, pool);
 }
 
 export function buyStartTool(state, skillId) {
@@ -235,7 +235,12 @@ export function applyStartingMasteryGear(state) {
   state.inventory[1] = { id: TOOLS_BY_SKILL.woodcutting[(m.startTools.woodcutting || 1) - 1].id, count: 1 };
   state.inventory[2] = { id: TOOLS_BY_SKILL.fishing[(m.startTools.fishing || 1) - 1].id, count: 1 };
 
-  if ((m.startBagTier || 0) > 0) {
-    grantOrUpgradeStartingBag(state, m.startBagTier);
+  if (state.equipment) {
+    const bagPool = [{ id: 'backpack_starter', count: 1 }];
+    const maxTier = m.startBagTier || 0;
+    for (let t = 1; t <= maxTier; t++) {
+      bagPool.push({ id: `backpack_${t}`, count: 1 });
+    }
+    equipTopThreeBags(state, bagPool);
   }
 }

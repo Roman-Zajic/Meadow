@@ -14,6 +14,11 @@ import {
   buyStartBag
 } from '../systems/MasterySystem.js';
 
+const LEVEL_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#8ce99a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>`;
+const YIELD_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#ffd43b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>`;
+const CHECK_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+const LOCK_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+
 export class MasteryUI {
   constructor(state, onConfirmEndRound, onUpgraded, onNotify) {
     this.state = state;
@@ -30,8 +35,8 @@ export class MasteryUI {
     this.masteryModal = document.getElementById('masteryModal');
     this.pointsBarEl = document.getElementById('masteryPointsBar');
     this.listEl = document.getElementById('masteryList');
-    this.filterTabs = Array.from(document.querySelectorAll('#masteryFilterTabs .rank-tab'));
-    this.tabs = Array.from(document.querySelectorAll('#masteryTabs .rank-tab'));
+    this.filterTabs = Array.from(document.querySelectorAll('#masteryFilterTabs .modal-tab-btn'));
+    this.tabs = Array.from(document.querySelectorAll('#masteryTabs .modal-tab-btn'));
     this.filterMode = 'available';
     this.activeTab = 'mining';
 
@@ -87,7 +92,7 @@ export class MasteryUI {
       return `
         <div class="skill-stat-row">
           <span>${SKILLS[k].name} (Lv. ${effective}${permTag})</span>
-          <span class="req-ok">+${gains[k]} Mastery pt${gains[k] === 1 ? '' : 's'}</span>
+          <span class="req-ok">+${gains[k]} pt${gains[k] === 1 ? '' : 's'}</span>
         </div>
       `;
     }).join('');
@@ -114,7 +119,7 @@ export class MasteryUI {
     );
   }
 
-  createRow({ iconHtml = '', title, subtitle, costText = '', btnLabel = null, disabled = false, statusText = '', statusClass = 'muted', onClick = null }) {
+  createRow({ iconHtml = '', title, badge = '', subtitle = '', btnLabel = null, disabled = false, statusIcon = '', statusClass = 'muted', statusTitle = '', onClick = null }) {
     const row = document.createElement('div');
     row.className = 'recipe-row';
 
@@ -122,9 +127,9 @@ export class MasteryUI {
     info.className = 'recipe-info';
     info.innerHTML = `
       ${iconHtml}
-      <div>
-        <div class="recipe-name">${title}</div>
-        <div class="recipe-req">${subtitle}${costText ? ` · ${costText}` : ''}</div>
+      <div class="recipe-text">
+        <div class="recipe-name">${title}${badge ? ` <span class="owned-badge">${badge}</span>` : ''}</div>
+        ${subtitle ? `<div class="recipe-req">${subtitle}</div>` : ''}
       </div>
     `;
     row.appendChild(info);
@@ -136,12 +141,11 @@ export class MasteryUI {
       btn.disabled = disabled;
       if (onClick) btn.addEventListener('click', onClick);
       row.appendChild(btn);
-    } else if (statusText) {
+    } else if (statusIcon) {
       const span = document.createElement('span');
-      span.className = statusClass;
-      span.style.fontSize = '12px';
-      span.style.flexShrink = '0';
-      span.textContent = statusText;
+      span.className = `status-icon ${statusClass}`;
+      if (statusTitle) span.title = statusTitle;
+      span.innerHTML = statusIcon;
       row.appendChild(span);
     }
 
@@ -159,19 +163,25 @@ export class MasteryUI {
     const m = this.state.mastery;
     const pts = m?.points || { woodcutting: 0, mining: 0, fishing: 0 };
 
-    if (this.activeTab === 'backpack') {
-      this.pointsBarEl.innerHTML = `
-        <span>Wood: <strong class="req-ok">${pts.woodcutting}</strong></span>
-        <span>Mine: <strong class="req-ok">${pts.mining}</strong></span>
-        <span>Fish: <strong class="req-ok">${pts.fishing}</strong></span>
+    const skillBadges = [
+      { id: 'mining', label: 'Mining', icon: renderItemSvg('pickaxe_3') },
+      { id: 'fishing', label: 'Fishing', icon: renderItemSvg('rod_3') },
+      { id: 'woodcutting', label: 'Wood', icon: renderItemSvg('hatchet_3') }
+    ];
+
+    this.pointsBarEl.innerHTML = skillBadges.map((s) => {
+      const val = pts[s.id] ?? 0;
+      const isActive = this.activeTab === s.id ? ' active' : '';
+      return `
+        <div class="mastery-pt-pill${isActive}" title="${SKILLS[s.id].name} Mastery Points">
+          <div class="mastery-pt-left">
+            ${s.icon}
+            <span class="mastery-pt-label">${s.label}</span>
+          </div>
+          <strong class="${val > 0 ? 'req-ok' : 'muted'}">${val}</strong>
+        </div>
       `;
-    } else {
-      const skillPts = pts[this.activeTab] ?? 0;
-      this.pointsBarEl.innerHTML = `
-        <span>${SKILLS[this.activeTab].name} Mastery Points</span>
-        <strong class="req-ok">${skillPts}</strong>
-      `;
-    }
+    }).join('');
 
     this.listEl.innerHTML = '';
 
@@ -196,10 +206,11 @@ export class MasteryUI {
       renderedAny = true;
       this.appendSectionTitle('Permanent Level');
       this.listEl.appendChild(this.createRow({
-        title: `+1 Permanent ${skillName} Level`,
-        subtitle: `Current bonus: +${currPerm}`,
-        costText: `<span class="${pts >= permCost ? 'req-ok' : 'req-miss'}">${permCost} pt${permCost === 1 ? '' : 's'}</span>`,
-        btnLabel: 'Invest',
+        iconHtml: LEVEL_ICON_SVG,
+        title: `+1 ${skillName}`,
+        badge: currPerm > 0 ? `+${currPerm}` : '',
+        subtitle: `<span class="${pts >= permCost ? 'req-ok' : 'req-miss'}">${permCost} pt${permCost === 1 ? '' : 's'}</span>`,
+        btnLabel: 'Upgrade',
         disabled: pts < permCost,
         onClick: () => {
           const res = buyPermLevel(this.state, skillId);
@@ -213,12 +224,13 @@ export class MasteryUI {
 
       const availPerks = BONUS_CHANCE_PERKS.filter((p) => !m.bonusChances[skillId]?.[p.id]);
       if (availPerks.length > 0) {
-        this.appendSectionTitle(`Extra Resource Chance (Current: +${getBonusResourceChance(this.state, skillId)}%)`);
+        const currBonus = getBonusResourceChance(this.state, skillId);
+        this.appendSectionTitle(`Extra Yield (+${currBonus}%)`);
         for (const perk of availPerks) {
           this.listEl.appendChild(this.createRow({
-            title: `+${perk.pct}% Extra Resource Chance`,
-            subtitle: `${skillName} harvest bonus`,
-            costText: `<span class="${pts >= perk.cost ? 'req-ok' : 'req-miss'}">${perk.cost} pts</span>`,
+            iconHtml: YIELD_ICON_SVG,
+            title: `+${perk.pct}% Yield`,
+            subtitle: `<span class="${pts >= perk.cost ? 'req-ok' : 'req-miss'}">${perk.cost} pts</span>`,
             btnLabel: 'Unlock',
             disabled: pts < perk.cost,
             onClick: () => {
@@ -235,7 +247,7 @@ export class MasteryUI {
 
       const availTools = tools.filter((t) => t.toolTier > currToolTier);
       if (availTools.length > 0) {
-        this.appendSectionTitle('Starting Tool Quality');
+        this.appendSectionTitle('Starting Tool');
         for (const tool of availTools) {
           const tier = tool.toolTier;
           const isNext = tier === currToolTier + 1;
@@ -243,13 +255,14 @@ export class MasteryUI {
 
           this.listEl.appendChild(this.createRow({
             iconHtml: renderItemSvg(tool.id),
-            title: `Start with ${tool.name}`,
-            subtitle: `Quality ${tier}`,
-            costText: `<span class="${pts >= cost ? 'req-ok' : 'req-miss'}">${cost} pts</span>`,
+            title: tool.name,
+            badge: `Q${tier}`,
+            subtitle: `<span class="${pts >= cost ? 'req-ok' : 'req-miss'}">${cost} pts</span>`,
             btnLabel: isNext ? 'Unlock' : null,
             disabled: pts < cost,
-            statusText: isNext ? '' : 'Locked',
+            statusIcon: isNext ? '' : LOCK_ICON_SVG,
             statusClass: 'muted',
+            statusTitle: 'Locked',
             onClick: () => {
               const res = buyStartTool(this.state, skillId);
               if (res.ok) {
@@ -266,23 +279,26 @@ export class MasteryUI {
         renderedAny = true;
         this.appendSectionTitle('Permanent Level');
         this.listEl.appendChild(this.createRow({
-          title: `Permanent ${skillName} Level`,
-          subtitle: `Active every round`,
-          statusText: `+${currPerm}`,
-          statusClass: 'req-ok'
+          iconHtml: LEVEL_ICON_SVG,
+          title: `${skillName} Level`,
+          badge: `+${currPerm}`,
+          statusIcon: CHECK_ICON_SVG,
+          statusClass: 'req-ok',
+          statusTitle: 'Owned'
         }));
       }
 
       const ownedPerks = BONUS_CHANCE_PERKS.filter((p) => Boolean(m.bonusChances[skillId]?.[p.id]));
       if (ownedPerks.length > 0) {
         renderedAny = true;
-        this.appendSectionTitle(`Extra Resource Chance (Total: +${getBonusResourceChance(this.state, skillId)}%)`);
+        this.appendSectionTitle(`Extra Yield (+${getBonusResourceChance(this.state, skillId)}%)`);
         for (const perk of ownedPerks) {
           this.listEl.appendChild(this.createRow({
-            title: `+${perk.pct}% Extra Resource Chance`,
-            subtitle: `${skillName} harvest bonus`,
-            statusText: 'Owned',
-            statusClass: 'req-ok'
+            iconHtml: YIELD_ICON_SVG,
+            title: `+${perk.pct}% Yield`,
+            statusIcon: CHECK_ICON_SVG,
+            statusClass: 'req-ok',
+            statusTitle: 'Owned'
           }));
         }
       }
@@ -290,22 +306,23 @@ export class MasteryUI {
       const ownedTools = tools.filter((t) => t.toolTier <= currToolTier);
       if (ownedTools.length > 0) {
         renderedAny = true;
-        this.appendSectionTitle('Starting Tool Quality');
+        this.appendSectionTitle('Starting Tool');
         for (const tool of ownedTools) {
           this.listEl.appendChild(this.createRow({
             iconHtml: renderItemSvg(tool.id),
-            title: `Start with ${tool.name}`,
-            subtitle: `Quality ${tool.toolTier}`,
-            statusText: 'Owned',
-            statusClass: 'req-ok'
+            title: tool.name,
+            badge: `Q${tool.toolTier}`,
+            statusIcon: CHECK_ICON_SVG,
+            statusClass: 'req-ok',
+            statusTitle: 'Owned'
           }));
         }
       }
     }
 
     if (!renderedAny) {
-      this.listEl.innerHTML = `<div class="muted">${
-        this.filterMode === 'purchased' ? 'No purchased perks yet.' : 'All perks purchased!'
+      this.listEl.innerHTML = `<div class="muted" style="grid-column: 1 / -1;">${
+        this.filterMode === 'purchased' ? 'No owned perks yet.' : 'All perks unlocked!'
       }</div>`;
     }
   }
@@ -316,11 +333,11 @@ export class MasteryUI {
     if (this.filterMode === 'available') {
       const availBags = BACKPACK_TIERS.filter((bp) => bp.tier > currBagTier);
       if (availBags.length === 0) {
-        this.listEl.innerHTML = '<div class="muted">All backpacks purchased!</div>';
+        this.listEl.innerHTML = '<div class="muted" style="grid-column: 1 / -1;">All backpacks unlocked!</div>';
         return;
       }
 
-      this.appendSectionTitle('Starting Backpack (Costs all 3 skills)');
+      this.appendSectionTitle('Starting Backpacks (Top 3 Equipped · Costs All 3 Skills)');
       for (const bp of availBags) {
         const tier = bp.tier;
         const isNext = tier === currBagTier + 1;
@@ -329,13 +346,14 @@ export class MasteryUI {
 
         this.listEl.appendChild(this.createRow({
           iconHtml: renderItemSvg(bp.id),
-          title: `Start with ${bp.name}`,
-          subtitle: `Quality ${tier} (4×${tier} slots)`,
-          costText: `<span class="${canAfford ? 'req-ok' : 'req-miss'}">${cost} pts each</span>`,
+          title: bp.name,
+          badge: `4×${tier}`,
+          subtitle: `<span class="${canAfford ? 'req-ok' : 'req-miss'}">${cost} each</span>`,
           btnLabel: isNext ? 'Unlock' : null,
           disabled: !canAfford,
-          statusText: isNext ? '' : 'Locked',
+          statusIcon: isNext ? '' : LOCK_ICON_SVG,
           statusClass: 'muted',
+          statusTitle: 'Locked',
           onClick: () => {
             const res = buyStartBag(this.state);
             if (res.ok) {
@@ -349,18 +367,19 @@ export class MasteryUI {
     } else {
       const ownedBags = BACKPACK_TIERS.filter((bp) => bp.tier <= currBagTier);
       if (ownedBags.length === 0) {
-        this.listEl.innerHTML = '<div class="muted">No purchased backpacks yet.</div>';
+        this.listEl.innerHTML = '<div class="muted" style="grid-column: 1 / -1;">No owned backpacks yet.</div>';
         return;
       }
 
-      this.appendSectionTitle('Starting Backpack');
+      this.appendSectionTitle('Starting Backpacks (Top 3 Equipped)');
       for (const bp of ownedBags) {
         this.listEl.appendChild(this.createRow({
           iconHtml: renderItemSvg(bp.id),
-          title: `Start with ${bp.name}`,
-          subtitle: `Quality ${bp.tier} (4×${bp.tier} slots)`,
-          statusText: 'Owned',
-          statusClass: 'req-ok'
+          title: bp.name,
+          badge: `4×${bp.tier}`,
+          statusIcon: CHECK_ICON_SVG,
+          statusClass: 'req-ok',
+          statusTitle: 'Owned'
         }));
       }
     }

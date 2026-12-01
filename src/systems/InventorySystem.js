@@ -143,7 +143,11 @@ export function equipFromInventory(state, invIdx, targetEquipKey = null) {
     if (def.equipSlot === 'hand') {
       key = !eq.rightHand ? 'rightHand' : (!eq.leftHand ? 'leftHand' : 'rightHand');
     } else if (def.equipSlot === 'bag') {
-      key = !eq.bag1 ? 'bag1' : (!eq.bag2 ? 'bag2' : (!eq.bag3 ? 'bag3' : 'bag1'));
+      const bagKeys = ['bag1', 'bag2', 'bag3'];
+      key = bagKeys.find((k) => !eq[k]) ||
+        bagKeys.reduce((smallest, k) =>
+          (ITEMS[eq[k]?.id]?.bagRows || 0) < (ITEMS[eq[smallest]?.id]?.bagRows || 0) ? k : smallest
+        , 'bag1');
     } else {
       key = def.equipSlot;
     }
@@ -278,7 +282,6 @@ export function consumeIngredientFromSources(sources, ing) {
     return remaining === 0;
   }
 
-  // Consume from inventory first, then containers; within each source take lowest eligible tier first
   const startTier = spec.minTier || 1;
   for (const grid of sources) {
     for (let tier = startTier; tier <= 10 && remaining > 0; tier++) {

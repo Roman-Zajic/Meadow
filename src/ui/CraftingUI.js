@@ -1,4 +1,4 @@
-import { ITEMS, renderItemSvg } from '../data/items.js';
+import { ITEMS, TIMBER_TIERS, BLOCK_TIERS, FISH_TIERS, renderItemSvg } from '../data/items.js';
 import { RECIPES } from '../data/recipes.js';
 import { SKILLS } from '../data/skills.js';
 import { getEffectiveSkillLevel } from '../systems/MasterySystem.js';
@@ -15,6 +15,10 @@ import {
   upgradeCraftingTable
 } from '../systems/TentLayoutSystem.js';
 
+const TENT_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#efe2c8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20L12 4l9 16H3z"/><path d="M12 4v16"/></svg>`;
+const TABLE_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#a47148" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="4" rx="1"/><line x1="6" y1="10" x2="6" y2="20"/><line x1="18" y1="10" x2="18" y2="20"/></svg>`;
+const CHECK_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
 export class CraftingUI {
   constructor(state, onCrafted, onNotify) {
     this.state = state;
@@ -24,8 +28,8 @@ export class CraftingUI {
     this.craftModal = document.getElementById('craftModal');
     this.recipeListEl = document.getElementById('recipeList');
     this.upgradeBoxEl = document.getElementById('upgradeBox');
-    this.filterTabs = Array.from(document.querySelectorAll('#craftFilterTabs .rank-tab'));
-    this.skillTabs = Array.from(document.querySelectorAll('#craftSkillTabs .rank-tab'));
+    this.filterTabs = Array.from(document.querySelectorAll('#craftFilterTabs .modal-tab-btn'));
+    this.skillTabs = Array.from(document.querySelectorAll('#craftSkillTabs .modal-tab-btn'));
     this.filterMode = 'available';
     this.activeSkillTab = 'mining';
 
@@ -74,28 +78,52 @@ export class CraftingUI {
     return this.craftModal.style.display === 'flex' && this.modalOverlay.classList.contains('visible');
   }
 
+  getIngredientIconId(ing) {
+    if (ing.id) return ing.id;
+    const idx = Math.max(0, (ing.minTier || 1) - 1);
+    if (ing.category === 'timber') return TIMBER_TIERS[idx]?.id || 'timber_pine';
+    if (ing.category === 'block') return BLOCK_TIERS[idx]?.id || 'block_rough';
+    if (ing.category === 'fish') return FISH_TIERS[idx]?.id || 'fish_minnow';
+    return null;
+  }
+
   renderIngredientsHtml(ingredients, sources) {
     return ingredients.map((ing) => {
       const name = ing.name || ITEMS[ing.id]?.name || ing.id || '';
       const have = countIngredientAcrossSources(sources, ing);
       const cls = have >= ing.count ? 'req-ok' : 'req-miss';
-      return `<span class="${cls}">${name} ${have}/${ing.count}</span>`;
-    }).join(' · ');
+      const iconId = this.getIngredientIconId(ing);
+      const iconHtml = iconId ? renderItemSvg(iconId) : '';
+      const plus = ing.category && (ing.minTier || 1) > 1 ? '+' : '';
+      return `<span class="ing-chip ${cls}" title="${name}">${iconHtml}${plus}${have}/${ing.count}</span>`;
+    }).join('');
   }
 
-  renderUpgradeRow(title, nextUpgrade, maxText, sources, onUpgrade) {
+  renderUpgradeRow(iconSvg, label, nextUpgrade, maxText, sources, onUpgrade) {
     const row = document.createElement('div');
     row.className = 'recipe-row';
 
     if (!nextUpgrade) {
-      row.innerHTML = `<span class="recipe-name">${maxText}</span>`;
+      row.innerHTML = `
+        <div class="recipe-info">
+          ${iconSvg}
+          <div class="recipe-text">
+            <div class="recipe-name">${maxText}</div>
+          </div>
+        </div>
+        <span class="status-icon req-ok" title="Max">${CHECK_ICON_SVG}</span>
+      `;
       return row;
     }
 
     const info = document.createElement('div');
+    info.className = 'recipe-info';
     info.innerHTML = `
-      <div class="recipe-name">${title}: ${nextUpgrade.label}</div>
-      <div class="recipe-req">${this.renderIngredientsHtml(nextUpgrade.cost, sources)}</div>
+      ${iconSvg}
+      <div class="recipe-text">
+        <div class="recipe-name">${label}</div>
+        <div class="recipe-req">${this.renderIngredientsHtml(nextUpgrade.cost, sources)}</div>
+      </div>
     `;
 
     const btn = document.createElement('button');
@@ -116,14 +144,13 @@ export class CraftingUI {
       getEffectiveSkillLevel(this.state, r.reqSkill.id) >= r.reqSkill.level;
 
     const owned = countIngredientAcrossSources(sources, { id: r.output });
-    const xpTag = r.xp ? ` <span class="req-ok">+${r.xp} XP</span>` : '';
 
     const tableReqHtml = this.filterMode === 'all' && reqTable > 1
-      ? `<span class="${hasTable ? 'req-ok' : 'req-miss'}">Table Lv.${reqTable}</span> · `
+      ? `<span class="ing-chip ${hasTable ? 'req-ok' : 'req-miss'}" title="Table Level ${reqTable}">T.${reqTable}</span>`
       : '';
 
     const skillReqHtml = this.filterMode === 'all' && r.reqSkill
-      ? `<span class="${hasSkill ? 'req-ok' : 'req-miss'}">${SKILLS[r.reqSkill.id].name} Lv.${r.reqSkill.level}</span> · `
+      ? `<span class="ing-chip ${hasSkill ? 'req-ok' : 'req-miss'}" title="${SKILLS[r.reqSkill.id].name} Level ${r.reqSkill.level}">Lv.${r.reqSkill.level}</span>`
       : '';
 
     const row = document.createElement('div');
@@ -133,8 +160,8 @@ export class CraftingUI {
     info.className = 'recipe-info';
     info.innerHTML = `
       ${renderItemSvg(r.output)}
-      <div>
-        <div class="recipe-name">${itemDef.name} <span class="muted">· Owned: ${owned}</span>${xpTag}</div>
+      <div class="recipe-text">
+        <div class="recipe-name">${itemDef.name}${owned > 0 ? ` <span class="owned-badge">×${owned}</span>` : ''}</div>
         <div class="recipe-req">${tableReqHtml}${skillReqHtml}${this.renderIngredientsHtml(r.ingredients, sources)}</div>
       </div>
     `;
@@ -180,9 +207,10 @@ export class CraftingUI {
     const nextTent = getNextTentUpgrade(this.state);
     this.upgradeBoxEl.appendChild(
       this.renderUpgradeRow(
-        'Tent',
+        TENT_ICON_SVG,
+        nextTent ? nextTent.label : '',
         nextTent,
-        `Tent Max (${this.state.tentSize.w}×${this.state.tentSize.h})`,
+        `Tent ${this.state.tentSize.w}×${this.state.tentSize.h}`,
         sources,
         () => {
           if (upgradeTent(this.state)) {
@@ -197,9 +225,10 @@ export class CraftingUI {
     const nextTable = getNextCraftingTableUpgrade(this.state);
     this.upgradeBoxEl.appendChild(
       this.renderUpgradeRow(
-        'Table',
+        TABLE_ICON_SVG,
+        nextTable ? `Table Lv.${nextTable.level}` : '',
         nextTable,
-        `Crafting Table Max (Lv.${this.state.craftingTableLevel})`,
+        `Table Lv.${this.state.craftingTableLevel}`,
         sources,
         () => {
           if (upgradeCraftingTable(this.state)) {
@@ -238,7 +267,7 @@ export class CraftingUI {
 
     const qualities = Object.keys(byQuality).map(Number).sort((a, b) => a - b);
     if (qualities.length === 0) {
-      this.recipeListEl.innerHTML = '<div class="muted">No available recipes in this tab.</div>';
+      this.recipeListEl.innerHTML = '<div class="muted" style="grid-column: 1 / -1;">No available recipes.</div>';
       return;
     }
 

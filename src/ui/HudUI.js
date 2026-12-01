@@ -3,7 +3,6 @@ export class HudUI {
     this.hudEl = document.getElementById('hud');
     this.rightDockEl = document.getElementById('rightDock');
     this.dockToggleBtn = document.getElementById('dockToggleBtn');
-    this.dockToggleLabel = document.getElementById('dockToggleLabel');
     this.sidePanelBox = document.getElementById('sidePanelBox');
     this.toggleSidePanelBtn = document.getElementById('toggleSidePanelBtn');
     this.inventoryCorner = document.getElementById('inventoryCorner');
@@ -48,7 +47,7 @@ export class HudUI {
   setDockCollapsed(collapsed) {
     this.rightDockEl.classList.toggle('collapsed', collapsed);
     this.dockToggleBtn.classList.toggle('active', !collapsed);
-    this.dockToggleLabel.textContent = collapsed ? 'Panel' : 'Hide';
+    this.dockToggleBtn.title = collapsed ? 'Open Panel' : 'Hide Panel';
   }
 
   setSidePanelCollapsed(collapsed) {
