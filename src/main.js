@@ -63,12 +63,22 @@ function resize() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+function getCameraZoom() {
+  const isCompact = viewW <= 680 || viewH <= 500;
+  if (!isCompact) return 1;
+  if (state.location === 'tent') return 0.82;
+  return Math.max(0.45, Math.min(0.65, Math.min(viewW, viewH) / 720));
+}
+
 const promptUI = new PromptUI(triggerInteraction);
 const skillsUI = new SkillsUI(state);
 const rankingUI = new RankingUI(state);
 const chatUI = new ChatUI(
   state,
-  () => selectSidePanel('chat'),
+  () => {
+    hudUI.setDockCollapsed(false);
+    selectSidePanel('chat');
+  },
   (msg) => promptUI.showToast(msg)
 );
 
@@ -109,6 +119,7 @@ const masteryUI = new MasteryUI(
 );
 
 function selectSidePanel(panelId) {
+  hudUI.setSidePanelCollapsed(false);
   for (const btn of sideTabBtns) {
     btn.classList.toggle('active', btn.dataset.panel === panelId);
   }
@@ -139,11 +150,12 @@ const hudUI = new HudUI(
     state.player.target = null;
     masteryUI.openEndRoundConfirm();
   },
-  () => toggleArrangeMode()
+  () => toggleArrangeMode(),
+  (collapsed) => chatUI.onDockToggled(collapsed)
 );
 
 function closeAllModals() {
-  modalOverlay.classList.remove('visible');
+  modalOverlay.classList.remove('visible', 'chest-open');
   inventoryUI.closeContainer();
   craftingUI.close();
   skillsUI.closeModal();
@@ -266,16 +278,22 @@ function pickUpEmptyChest(chestObj) {
 
 function getPointerWorldPos(e) {
   const rect = canvas.getBoundingClientRect();
-  return camera.screenToWorld(e.clientX - rect.left, e.clientY - rect.top, viewW, viewH);
+  const zoom = getCameraZoom();
+  return camera.screenToWorld(
+    (e.clientX - rect.left) / zoom,
+    (e.clientY - rect.top) / zoom,
+    viewW / zoom,
+    viewH / zoom
+  );
 }
 
-function findClickedTarget(sx, sy) {
+function findClickedTarget(sx, sy, sceneW, sceneH) {
   if (state.location === 'tent') {
     const hits = [];
 
     for (const obj of state.tentObjects) {
-      const tl = camera.worldToScreen(obj.x, obj.y, 0, viewW, viewH);
-      const br = camera.worldToScreen(obj.x + obj.w, obj.y + obj.h, 0, viewW, viewH);
+      const tl = camera.worldToScreen(obj.x, obj.y, 0, sceneW, sceneH);
+      const br = camera.worldToScreen(obj.x + obj.w, obj.y + obj.h, 0, sceneW, sceneH);
       if (sx >= tl.x && sx <= br.x && sy >= tl.y - 16 && sy <= br.y + 4) {
         const cx = obj.x + obj.w * 0.5;
         const cy = obj.y + obj.h * 0.5;
@@ -290,7 +308,7 @@ function findClickedTarget(sx, sy) {
     }
 
     const door = getTentDoorTile(state.tentSize);
-    const doorTL = camera.worldToScreen(door.x, door.y, 0, viewW, viewH);
+    const doorTL = camera.worldToScreen(door.x, door.y, 0, sceneW, sceneH);
     if (
       sx >= doorTL.x &&
       sx <= doorTL.x + CONFIG.TILE_W &&
@@ -320,7 +338,7 @@ function findClickedTarget(sx, sy) {
   for (const patch of state.world.stones) {
     for (const rock of patch.rocks) {
       if (rock.remaining <= 0) continue;
-      const base = camera.worldToScreen(rock.x, rock.y, 0, viewW, viewH);
+      const base = camera.worldToScreen(rock.x, rock.y, 0, sceneW, sceneH);
       const sc = rock.scale || 1;
       if (Math.abs(sx - base.x) <= 22 * sc && sy >= base.y - 24 * sc && sy <= base.y + 10 * sc) {
         hits.push({
@@ -339,7 +357,7 @@ function findClickedTarget(sx, sy) {
   for (const forest of state.world.forests) {
     for (const tree of forest.trees) {
       if (tree.remaining <= 0) continue;
-      const base = camera.worldToScreen(tree.x, tree.y, 0, viewW, viewH);
+      const base = camera.worldToScreen(tree.x, tree.y, 0, sceneW, sceneH);
       const sc = tree.scale || 1;
       if (Math.abs(sx - base.x) <= 22 * sc && sy >= base.y - 54 * sc && sy <= base.y + 8 * sc) {
         hits.push({
@@ -358,7 +376,7 @@ function findClickedTarget(sx, sy) {
   for (const pond of state.world.ponds) {
     for (const spot of pond.spots) {
       if (spot.remaining <= 0) continue;
-      const pos = camera.worldToScreen(spot.x, spot.y, 0, viewW, viewH);
+      const pos = camera.worldToScreen(spot.x, spot.y, 0, sceneW, sceneH);
       if (Math.hypot(sx - pos.x, (sy - pos.y) * 1.4) <= 24) {
         hits.push({
           type: 'pond',
@@ -374,8 +392,8 @@ function findClickedTarget(sx, sy) {
   }
 
   const t = state.world.tent;
-  const tl = camera.worldToScreen(t.x, t.y, 0, viewW, viewH);
-  const br = camera.worldToScreen(t.x + 2, t.y + 2, 0, viewW, viewH);
+  const tl = camera.worldToScreen(t.x, t.y, 0, sceneW, sceneH);
+  const br = camera.worldToScreen(t.x + 2, t.y + 2, 0, sceneW, sceneH);
   if (sx >= tl.x && sx <= br.x && sy >= tl.y - 26 && sy <= br.y) {
     hits.push({
       type: 'tent',
@@ -422,9 +440,10 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
 
   const rect = canvas.getBoundingClientRect();
-  const sx = e.clientX - rect.left;
-  const sy = e.clientY - rect.top;
-  const clickedTarget = findClickedTarget(sx, sy);
+  const zoom = getCameraZoom();
+  const sx = (e.clientX - rect.left) / zoom;
+  const sy = (e.clientY - rect.top) / zoom;
+  const clickedTarget = findClickedTarget(sx, sy, viewW / zoom, viewH / zoom);
 
   if (clickedTarget) {
     isPointerMoving = false;
@@ -740,11 +759,18 @@ function update(dt) {
 }
 
 function render() {
+  const zoom = getCameraZoom();
+  const sceneW = viewW / zoom;
+  const sceneH = viewH / zoom;
+
+  ctx.save();
+  ctx.scale(zoom, zoom);
   if (state.location === 'tent') {
-    renderTentScene(ctx, state, camera, viewW, viewH, time);
+    renderTentScene(ctx, state, camera, sceneW, sceneH, time);
   } else {
-    renderPlainScene(ctx, state, camera, viewW, viewH, time);
+    renderPlainScene(ctx, state, camera, sceneW, sceneH, time);
   }
+  ctx.restore();
 
   if (state.fadeAlpha > 0) {
     ctx.fillStyle = `rgba(10, 14, 11, ${state.fadeAlpha})`;

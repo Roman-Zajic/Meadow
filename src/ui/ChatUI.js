@@ -29,6 +29,7 @@ export class ChatUI {
     this.tabBtns = Array.from(document.querySelectorAll('#chatTabs .rank-tab'));
     this.whispersTabBtn = this.tabBtns.find((b) => b.dataset.tab === 'whispers');
     this.unreadDotEl = document.getElementById('chatUnreadDot');
+    this.dockUnreadDotEl = document.getElementById('dockUnreadDot');
     this.messagesEl = document.getElementById('chatMessages');
     this.whisperRowEl = document.getElementById('whisperTargetRow');
     this.targetInput = document.getElementById('whisperTargetInput');
@@ -78,9 +79,13 @@ export class ChatUI {
     return this.panelEl.classList.contains('visible');
   }
 
+  isDockCollapsed() {
+    return Boolean(document.getElementById('rightDock')?.classList.contains('collapsed'));
+  }
+
   setVisible(visible) {
     this.panelEl.classList.toggle('visible', visible);
-    if (visible && this.activeTab === 'whispers') {
+    if (visible && !this.isDockCollapsed() && this.activeTab === 'whispers') {
       this.unreadWhispers = 0;
     }
     this.updateTabs();
@@ -88,6 +93,13 @@ export class ChatUI {
       this.refresh();
       this.renderMessages(true);
     }
+  }
+
+  onDockToggled(collapsed) {
+    if (!collapsed && this.isVisible() && this.activeTab === 'whispers') {
+      this.unreadWhispers = 0;
+    }
+    this.updateTabs();
   }
 
   start() {
@@ -112,8 +124,12 @@ export class ChatUI {
         ? `Whispers (${this.unreadWhispers})`
         : 'Whispers';
     }
+    const dockCollapsed = this.isDockCollapsed();
     if (this.unreadDotEl) {
       this.unreadDotEl.classList.toggle('visible', this.unreadWhispers > 0 && !this.isVisible());
+    }
+    if (this.dockUnreadDotEl) {
+      this.dockUnreadDotEl.classList.toggle('visible', this.unreadWhispers > 0 && dockCollapsed);
     }
   }
 
@@ -122,7 +138,7 @@ export class ChatUI {
     this.activeTab = 'whispers';
     this.unreadWhispers = 0;
     this.targetInput.value = playerName;
-    if (!this.isVisible()) {
+    if (!this.isVisible() || this.isDockCollapsed()) {
       this.onOpenChat();
     } else {
       this.updateTabs();
@@ -144,7 +160,7 @@ export class ChatUI {
         for (const w of whispers) this.seenWhisperIds.add(w.id);
         this.initializedWhispers = true;
       } else {
-        const viewingWhispers = this.isVisible() && this.activeTab === 'whispers';
+        const viewingWhispers = this.isVisible() && !this.isDockCollapsed() && this.activeTab === 'whispers';
         for (const w of whispers) {
           if (!this.seenWhisperIds.has(w.id)) {
             this.seenWhisperIds.add(w.id);

@@ -25,7 +25,7 @@
 
     /* Top HUD (Left only) */
     #hud {
-      position: fixed; top: 18px; left: 18px; right: 284px;
+      position: fixed; top: 18px; left: 18px; right: 120px;
       display: none; justify-content: flex-start; align-items: center;
       pointer-events: none; z-index: 10; gap: 10px;
     }
@@ -43,14 +43,23 @@
     button.pill.active { background: rgba(45, 95, 60, 0.9); border-color: #7df9ff; color: #7df9ff; }
     .muted { color: rgba(237, 245, 238, 0.55); font-size: 12px; }
 
+    /* Top-right Dock Toggle Button */
+    #dockToggleBtn {
+      position: fixed; top: 18px; right: 18px; z-index: 26;
+      display: none; gap: 7px;
+    }
+    #dockToggleBtn.visible { display: flex; }
+    #dockToggleBtn .tab-badge { top: 4px; right: 6px; }
+
     /* Right Dock: Equal top/bottom margins, single panel above + permanent Backpack below */
     #rightDock {
-      position: fixed; right: 18px; bottom: 18px; top: 18px;
+      position: fixed; right: 18px; bottom: 18px; top: 60px;
       width: 254px;
       display: none; flex-direction: column; align-items: stretch; gap: 8px;
       z-index: 25; pointer-events: none;
     }
     #rightDock.visible { display: flex; }
+    #rightDock.collapsed { display: none; }
 
     /* Unified Top Panel Container */
     #sidePanelBox {
@@ -60,8 +69,10 @@
       border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px;
       overflow: hidden; box-shadow: 0 14px 36px rgba(0,0,0,0.42);
     }
+    #sidePanelBox.collapsed { flex: 0 0 auto; margin-bottom: auto; }
+    #sidePanelBox.collapsed #sidePanelBody { display: none; }
     .side-tabs {
-      display: grid; grid-template-columns: repeat(5, 1fr);
+      display: grid; grid-template-columns: repeat(5, 1fr) 28px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.1);
       background: rgba(0, 0, 0, 0.22); flex-shrink: 0;
     }
@@ -80,6 +91,12 @@
       border-bottom-color: #7df9ff;
       color: #7df9ff;
     }
+    .side-collapse-btn {
+      background: none; border: none; border-left: 1px solid rgba(255, 255, 255, 0.08);
+      color: rgba(237, 245, 238, 0.6); cursor: pointer; font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .side-collapse-btn:hover { background: rgba(255, 255, 255, 0.06); color: #edf5ee; }
     .tab-badge {
       display: none; position: absolute; top: 6px; right: 10px;
       width: 7px; height: 7px; border-radius: 50%;
@@ -245,6 +262,7 @@
       padding: 8px; box-shadow: 0 14px 36px rgba(0,0,0,0.42);
     }
     #inventoryCorner.visible { display: flex; }
+    #inventoryCorner.collapsed #playerInvGrid { display: none; }
     .panel-title {
       font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
       text-transform: uppercase; color: #b2f2bb;
@@ -255,7 +273,7 @@
     #selectedItemLabel {
       font-size: 11px; line-height: 18px;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      text-align: right; min-width: 0; max-width: 110px;
+      text-align: right; min-width: 0; max-width: 90px;
     }
     .mini-btn {
       background: rgba(125, 249, 255, 0.16); border: 1px solid rgba(125, 249, 255, 0.45);
@@ -313,8 +331,9 @@
     /* Center Modals */
     #modalOverlay {
       position: fixed; inset: 0; background: rgba(8, 12, 10, 0.45);
-      display: none; align-items: center; justify-content: center; z-index: 20;
+      display: none; align-items: center; justify-content: center; z-index: 30;
     }
+    #modalOverlay.chest-open { z-index: 20; }
     #modalOverlay.visible { display: flex; }
     .modal-card {
       background: rgba(18, 26, 20, 0.95); backdrop-filter: blur(12px);
@@ -451,10 +470,11 @@
 
     /* Mobile Responsive Layout */
     @media (max-width: 680px) {
-      #hud { top: 10px; left: 10px; right: 234px; align-items: flex-start; }
+      #hud { top: 10px; left: 10px; right: 96px; align-items: flex-start; }
       .hud-group { gap: 5px; }
       .pill { padding: 6px 10px; font-size: 11.5px; gap: 6px; }
-      #rightDock { right: 10px; bottom: 10px; top: 10px; width: 216px; gap: 6px; }
+      #dockToggleBtn { top: 10px; right: 10px; }
+      #rightDock { right: 10px; bottom: 10px; top: 48px; width: 216px; gap: 6px; }
       #sidePanelBody { padding: 8px; }
       #inventoryCorner { padding: 6px; border-radius: 12px; }
       .inv-grid { grid-template-columns: repeat(4, 44px); grid-auto-rows: 44px; gap: 4px; }
@@ -486,6 +506,12 @@
     </div>
   </div>
 
+  <button id="dockToggleBtn" class="pill" title="Toggle Side Panel">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+    <span id="dockToggleLabel">Panel</span>
+    <span class="tab-badge" id="dockUnreadDot"></span>
+  </button>
+
   <!-- Right Dock: Single Tabbed Panel above + Permanent Backpack below -->
   <div id="rightDock">
     <div id="sidePanelBox">
@@ -506,6 +532,7 @@
         <button class="side-tab" data-panel="options" title="Options">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
+        <button class="side-collapse-btn" id="toggleSidePanelBtn" title="Collapse Panel">▾</button>
       </div>
 
       <div id="sidePanelBody">
@@ -580,6 +607,7 @@
         <div class="panel-actions">
           <span class="muted" id="selectedItemLabel"></span>
           <button class="mini-btn" id="equipActionBtn" style="display:none;">Equip</button>
+          <button class="mini-btn" id="toggleBackpackBtn" title="Collapse Backpack">−</button>
         </div>
       </div>
       <div class="inv-grid" id="playerInvGrid"></div>

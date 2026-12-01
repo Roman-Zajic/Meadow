@@ -107,12 +107,13 @@ export class InventoryUI {
     this.selected = null;
     this.containerTitleEl.textContent = 'Chest (4×4)';
     this.chestModal.style.display = 'block';
-    this.modalOverlay.classList.add('visible');
+    this.modalOverlay.classList.add('visible', 'chest-open');
     this.render();
   }
 
   closeContainer() {
     this.chestModal.style.display = 'none';
+    this.modalOverlay.classList.remove('chest-open');
     this.activeContainerObj = null;
     this.selected = null;
     this.render();
