@@ -79,7 +79,8 @@ export class RankingUI {
         this.state.skills,
         this.state.mastery?.earned,
         this.state.mastery?.permLevels,
-        Boolean(this.state.mastery?.cookingUnlocked)
+        Boolean(this.state.mastery?.cookingUnlocked),
+        Boolean(this.state.mastery?.smithingUnlocked)
       );
       const myLvl = Math.max(localScore.totalLevel, sorted[myIdx]?.totalLevel ?? 0);
 

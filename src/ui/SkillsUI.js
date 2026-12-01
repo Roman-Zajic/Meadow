@@ -42,9 +42,11 @@ export class SkillsUI {
     const totalPerm = getTotalPermLevels(this.state);
     let bestProg = { level: 0, percent: 0 };
     const cookingUnlocked = Boolean(this.state.mastery?.cookingUnlocked);
+    const smithingUnlocked = Boolean(this.state.mastery?.smithingUnlocked);
 
     for (const skillId of SKILL_ORDER) {
       if (skillId === 'cooking' && !cookingUnlocked) continue;
+      if (skillId === 'smithing' && !smithingUnlocked) continue;
 
       const def = SKILLS[skillId];
       const prog = getSkillProgress(this.state.skills[skillId]);
@@ -128,13 +130,15 @@ export class SkillsUI {
 
     const unlockRowsHtml = unlocks.map((u) => {
       const unlocked = effective >= u.level;
-      const detailText = u.stoveLevel
-        ? `S.${u.stoveLevel}`
-        : u.xp
-          ? `+${u.xp} XP`
-          : u.isTool
-            ? `T.${u.tableLevel}`
-            : '';
+      const detailText = u.anvilLevel
+        ? `A.${u.anvilLevel}`
+        : u.stoveLevel
+          ? `S.${u.stoveLevel}`
+          : u.xp
+            ? `+${u.xp} XP`
+            : u.isTool
+              ? `T.${u.tableLevel}`
+              : '';
       return `
         <div class="unlock-row ${unlocked ? 'unlocked' : 'locked'}">
           <div class="unlock-left">

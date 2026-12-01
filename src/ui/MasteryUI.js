@@ -7,6 +7,7 @@ import {
   getStartToolCost,
   getStartBagCost,
   getStartStoveCost,
+  getStartAnvilCost,
   getBonusResourceChance,
   getRoundMasteryGain,
   buyPermLevel,
@@ -14,7 +15,9 @@ import {
   buyStartTool,
   buyStartBag,
   buyUnlockCooking,
-  buyStartStove
+  buyStartStove,
+  buyUnlockSmithing,
+  buyStartAnvil
 } from '../systems/MasterySystem.js';
 
 const LEVEL_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#8ce99a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>`;
@@ -89,8 +92,9 @@ export class MasteryUI {
 
     const gains = getRoundMasteryGain(this.state);
     const unlockedCooking = Boolean(this.state.mastery?.cookingUnlocked);
+    const unlockedSmithing = Boolean(this.state.mastery?.smithingUnlocked);
     this.endRoundSummaryEl.innerHTML = SKILL_ORDER
-      .filter((k) => k !== 'cooking' || unlockedCooking)
+      .filter((k) => (k !== 'cooking' || unlockedCooking) && (k !== 'smithing' || unlockedSmithing))
       .map((k) => {
         const effective = getEffectiveSkillLevel(this.state, k);
         const perm = this.state.mastery?.permLevels?.[k] ?? 0;
@@ -167,13 +171,14 @@ export class MasteryUI {
 
   render() {
     const m = this.state.mastery;
-    const pts = m?.points || { woodcutting: 0, mining: 0, fishing: 0, cooking: 0 };
+    const pts = m?.points || { woodcutting: 0, mining: 0, fishing: 0, cooking: 0, smithing: 0 };
 
     const skillBadges = [
       { id: 'mining', label: 'Mine', icon: renderItemSvg('pickaxe_3') },
       { id: 'fishing', label: 'Fish', icon: renderItemSvg('rod_3') },
       { id: 'woodcutting', label: 'Wood', icon: renderItemSvg('hatchet_3') },
-      { id: 'cooking', label: 'Cook', icon: renderItemSvg('stove') }
+      { id: 'cooking', label: 'Cook', icon: renderItemSvg('stove') },
+      { id: 'smithing', label: 'Smith', icon: renderItemSvg('anvil') }
     ];
 
     this.pointsBarEl.innerHTML = skillBadges.map((s) => {
@@ -196,9 +201,12 @@ export class MasteryUI {
       this.renderBackpackTab(pts);
       return;
     }
-
     if (this.activeTab === 'cooking') {
       this.renderCookingTab(pts);
+      return;
+    }
+    if (this.activeTab === 'smithing') {
+      this.renderSmithingTab(pts);
       return;
     }
 
@@ -248,6 +256,25 @@ export class MasteryUI {
               this.render();
               this.onUpgraded();
               this.onNotify('Unlocked Cooking skill!');
+            }
+          }
+        }));
+      }
+
+      if (skillId === 'mining' && !m.smithingUnlocked) {
+        this.appendSectionTitle('Skill Unlock');
+        this.listEl.appendChild(this.createRow({
+          iconHtml: renderItemSvg('anvil'),
+          title: 'Unlock Smithing',
+          subtitle: `<span class="${pts >= 2 ? 'req-ok' : 'req-miss'}">2 pts</span>`,
+          btnLabel: 'Unlock',
+          disabled: pts < 2,
+          onClick: () => {
+            const res = buyUnlockSmithing(this.state);
+            if (res.ok) {
+              this.render();
+              this.onUpgraded();
+              this.onNotify('Unlocked Smithing skill!');
             }
           }
         }));
@@ -325,6 +352,18 @@ export class MasteryUI {
         this.listEl.appendChild(this.createRow({
           iconHtml: renderItemSvg('stove'),
           title: 'Cooking',
+          statusIcon: CHECK_ICON_SVG,
+          statusClass: 'req-ok',
+          statusTitle: 'Owned'
+        }));
+      }
+
+      if (skillId === 'mining' && m.smithingUnlocked) {
+        renderedAny = true;
+        this.appendSectionTitle('Skill Unlock');
+        this.listEl.appendChild(this.createRow({
+          iconHtml: renderItemSvg('anvil'),
+          title: 'Smithing',
           statusIcon: CHECK_ICON_SVG,
           statusClass: 'req-ok',
           statusTitle: 'Owned'
@@ -510,6 +549,162 @@ export class MasteryUI {
           this.listEl.appendChild(this.createRow({
             iconHtml: renderItemSvg('stove'),
             title: tier === 1 ? 'Basic Stove' : `Stove Lv.${tier}`,
+            badge: `Lv.${tier}`,
+            statusIcon: CHECK_ICON_SVG,
+            statusClass: 'req-ok',
+            statusTitle: 'Owned'
+          }));
+        }
+      }
+    }
+
+    if (!renderedAny) {
+      this.listEl.innerHTML = `<div class="muted" style="grid-column: 1 / -1;">${
+        this.filterMode === 'purchased' ? 'No owned perks yet.' : 'All perks unlocked!'
+      }</div>`;
+    }
+  }
+
+  renderSmithingTab(pts) {
+    const m = this.state.mastery;
+    const smithPts = pts.smithing ?? 0;
+    const minePts = pts.mining ?? 0;
+
+    if (!m.smithingUnlocked) {
+      if (this.filterMode === 'available') {
+        this.appendSectionTitle('Unlock Smithing (Costs Mining Mastery)');
+        this.listEl.appendChild(this.createRow({
+          iconHtml: renderItemSvg('anvil'),
+          title: 'Unlock Smithing',
+          subtitle: `<span class="ing-chip ${minePts >= 2 ? 'req-ok' : 'req-miss'}" title="Mining Mastery Points">${renderItemSvg('pickaxe')}2 pts</span>`,
+          btnLabel: 'Unlock',
+          disabled: minePts < 2,
+          onClick: () => {
+            const res = buyUnlockSmithing(this.state);
+            if (res.ok) {
+              this.render();
+              this.onUpgraded();
+              this.onNotify('Unlocked Smithing skill!');
+            }
+          }
+        }));
+      } else {
+        this.listEl.innerHTML = '<div class="muted" style="grid-column: 1 / -1;">Smithing not unlocked yet.</div>';
+      }
+      return;
+    }
+
+    const currPerm = m.permLevels.smithing ?? 0;
+    const permCost = getPermLevelCost(currPerm);
+    const currAnvilTier = m.startAnvilTier || 0;
+    let renderedAny = false;
+
+    if (this.filterMode === 'available') {
+      renderedAny = true;
+      this.appendSectionTitle('Permanent Level');
+      this.listEl.appendChild(this.createRow({
+        iconHtml: LEVEL_ICON_SVG,
+        title: '+1 Smithing',
+        badge: currPerm > 0 ? `+${currPerm}` : '',
+        subtitle: `<span class="${smithPts >= permCost ? 'req-ok' : 'req-miss'}">${permCost} pt${permCost === 1 ? '' : 's'}</span>`,
+        btnLabel: 'Upgrade',
+        disabled: smithPts < permCost,
+        onClick: () => {
+          const res = buyPermLevel(this.state, 'smithing');
+          if (res.ok) {
+            this.render();
+            this.onUpgraded();
+            this.onNotify(`Smithing Permanent Level is now +${res.newPerm}!`);
+          }
+        }
+      }));
+
+      const availPerks = BONUS_CHANCE_PERKS.filter((p) => !m.bonusChances.smithing?.[p.id]);
+      if (availPerks.length > 0) {
+        const currBonus = getBonusResourceChance(this.state, 'smithing');
+        this.appendSectionTitle(`Extra Yield (+${currBonus}%)`);
+        for (const perk of availPerks) {
+          this.listEl.appendChild(this.createRow({
+            iconHtml: YIELD_ICON_SVG,
+            title: `+${perk.pct}% Yield`,
+            subtitle: `<span class="${smithPts >= perk.cost ? 'req-ok' : 'req-miss'}">${perk.cost} pts</span>`,
+            btnLabel: 'Unlock',
+            disabled: smithPts < perk.cost,
+            onClick: () => {
+              const res = buyBonusChance(this.state, 'smithing', perk.id);
+              if (res.ok) {
+                this.render();
+                this.onUpgraded();
+                this.onNotify(`Unlocked +${perk.pct}% Smithing resource chance!`);
+              }
+            }
+          }));
+        }
+      }
+
+      if (currAnvilTier < 10) {
+        this.appendSectionTitle('Starting Anvil');
+        for (let tier = currAnvilTier + 1; tier <= 10; tier++) {
+          const isNext = tier === currAnvilTier + 1;
+          const cost = getStartAnvilCost(tier);
+
+          this.listEl.appendChild(this.createRow({
+            iconHtml: renderItemSvg('anvil'),
+            title: tier === 1 ? 'Basic Anvil' : `Anvil Lv.${tier}`,
+            badge: `Lv.${tier}`,
+            subtitle: `<span class="${smithPts >= cost ? 'req-ok' : 'req-miss'}">${cost} pt${cost === 1 ? '' : 's'}</span>`,
+            btnLabel: isNext ? 'Unlock' : null,
+            disabled: smithPts < cost,
+            statusIcon: isNext ? '' : LOCK_ICON_SVG,
+            statusClass: 'muted',
+            statusTitle: 'Locked',
+            onClick: () => {
+              const res = buyStartAnvil(this.state);
+              if (res.ok) {
+                this.render();
+                this.onUpgraded();
+                this.onNotify(`Unlocked starting Anvil Lv.${res.tier}!`);
+              }
+            }
+          }));
+        }
+      }
+    } else {
+      if (currPerm > 0) {
+        renderedAny = true;
+        this.appendSectionTitle('Permanent Level');
+        this.listEl.appendChild(this.createRow({
+          iconHtml: LEVEL_ICON_SVG,
+          title: 'Smithing Level',
+          badge: `+${currPerm}`,
+          statusIcon: CHECK_ICON_SVG,
+          statusClass: 'req-ok',
+          statusTitle: 'Owned'
+        }));
+      }
+
+      const ownedPerks = BONUS_CHANCE_PERKS.filter((p) => Boolean(m.bonusChances.smithing?.[p.id]));
+      if (ownedPerks.length > 0) {
+        renderedAny = true;
+        this.appendSectionTitle(`Extra Yield (+${getBonusResourceChance(this.state, 'smithing')}%)`);
+        for (const perk of ownedPerks) {
+          this.listEl.appendChild(this.createRow({
+            iconHtml: YIELD_ICON_SVG,
+            title: `+${perk.pct}% Yield`,
+            statusIcon: CHECK_ICON_SVG,
+            statusClass: 'req-ok',
+            statusTitle: 'Owned'
+          }));
+        }
+      }
+
+      if (currAnvilTier > 0) {
+        renderedAny = true;
+        this.appendSectionTitle('Starting Anvil');
+        for (let tier = 1; tier <= currAnvilTier; tier++) {
+          this.listEl.appendChild(this.createRow({
+            iconHtml: renderItemSvg('anvil'),
+            title: tier === 1 ? 'Basic Anvil' : `Anvil Lv.${tier}`,
             badge: `Lv.${tier}`,
             statusIcon: CHECK_ICON_SVG,
             statusClass: 'req-ok',

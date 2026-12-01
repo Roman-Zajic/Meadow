@@ -92,6 +92,88 @@ export const BLOCK_TIERS = STONE_TIERS.map((s) => ({
   accent: QUALITY_COLORS[s.tier]
 }));
 
+export const BAR_TIERS = BLOCK_TIERS.map((b, idx) => {
+  const prefix = b.name.replace(/ (Stone )?Block$/, '');
+  return {
+    id: b.id.replace('block_', 'bar_'),
+    name: `${prefix} Bar`,
+    tier: b.tier,
+    unlockLevel: b.unlockLevel,
+    sourceId: b.id,
+    xp: (STONE_TIERS[idx]?.xp ?? 25) * 4,
+    color: b.color,
+    accent: QUALITY_COLORS[b.tier]
+  };
+});
+
+export const HELMET_TIERS = BAR_TIERS.map((bar, idx) => {
+  const prefix = bar.name.replace(/ Bar$/, '');
+  return {
+    id: bar.id.replace('bar_', 'helm_'),
+    name: `${prefix} Helmet`,
+    equipSlot: 'head',
+    tier: bar.tier,
+    unlockLevel: bar.unlockLevel,
+    sourceId: bar.id,
+    xp: (STONE_TIERS[idx]?.xp ?? 25) * 4,
+    stackInv: false,
+    stackBox: false,
+    color: bar.color,
+    accent: QUALITY_COLORS[bar.tier]
+  };
+});
+
+export const LEGS_TIERS = BAR_TIERS.map((bar, idx) => {
+  const prefix = bar.name.replace(/ Bar$/, '');
+  return {
+    id: bar.id.replace('bar_', 'legs_'),
+    name: `${prefix} Legs`,
+    equipSlot: 'legs',
+    tier: bar.tier,
+    unlockLevel: bar.unlockLevel,
+    sourceId: bar.id,
+    xp: (STONE_TIERS[idx]?.xp ?? 25) * 5,
+    stackInv: false,
+    stackBox: false,
+    color: bar.color,
+    accent: QUALITY_COLORS[bar.tier]
+  };
+});
+
+export const BODY_TIERS = BAR_TIERS.map((bar, idx) => {
+  const prefix = bar.name.replace(/ Bar$/, '');
+  return {
+    id: bar.id.replace('bar_', 'body_'),
+    name: `${prefix} Armor`,
+    equipSlot: 'body',
+    tier: bar.tier,
+    unlockLevel: bar.unlockLevel,
+    sourceId: bar.id,
+    xp: (STONE_TIERS[idx]?.xp ?? 25) * 8,
+    stackInv: false,
+    stackBox: false,
+    color: bar.color,
+    accent: QUALITY_COLORS[bar.tier]
+  };
+});
+
+export const SWORD_TIERS = BAR_TIERS.map((bar, idx) => {
+  const prefix = bar.name.replace(/ Bar$/, '');
+  return {
+    id: bar.id.replace('bar_', 'sword_'),
+    name: `${prefix} Sword`,
+    equipSlot: 'hand',
+    tier: bar.tier,
+    unlockLevel: bar.unlockLevel,
+    sourceId: bar.id,
+    xp: (STONE_TIERS[idx]?.xp ?? 25) * 5,
+    stackInv: false,
+    stackBox: false,
+    color: bar.color,
+    accent: QUALITY_COLORS[bar.tier]
+  };
+});
+
 export const BACKPACK_TIERS = WOOD_TIERS.map((w) => ({
   id: `backpack_${w.tier}`,
   name: `${w.name.replace(/ Wood$/, '')} Backpack`,
@@ -112,7 +194,8 @@ export const MATERIALS_BY_CATEGORY = {
   cooked_fish: COOKED_FISH_TIERS,
   fish_dish: FISH_DISH_TIERS,
   timber: TIMBER_TIERS,
-  block: BLOCK_TIERS
+  block: BLOCK_TIERS,
+  bar: BAR_TIERS
 };
 
 const MATERIAL_ITEMS = {};
@@ -194,15 +277,15 @@ for (const list of Object.values(TOOLS_BY_SKILL)) {
   }
 }
 
-const BACKPACK_ITEMS = {};
-for (const bp of BACKPACK_TIERS) {
-  BACKPACK_ITEMS[bp.id] = bp;
+const GEAR_ITEMS = {};
+for (const item of [...HELMET_TIERS, ...LEGS_TIERS, ...BODY_TIERS, ...SWORD_TIERS, ...BACKPACK_TIERS]) {
+  GEAR_ITEMS[item.id] = item;
 }
 
 export const ITEMS = {
   ...MATERIAL_ITEMS,
   ...TOOL_ITEMS,
-  ...BACKPACK_ITEMS,
+  ...GEAR_ITEMS,
   backpack_starter: {
     id: 'backpack_starter',
     name: 'Starter Backpack',
@@ -215,7 +298,8 @@ export const ITEMS = {
     accent: QUALITY_COLORS[1]
   },
   chest: { id: 'chest', name: 'Chest', stackInv: false, stackBox: true, color: '#996842' },
-  stove: { id: 'stove', name: 'Stove', stackInv: false, stackBox: true, color: '#5c677d', accent: '#ff922b' }
+  stove: { id: 'stove', name: 'Stove', stackInv: false, stackBox: true, color: '#5c677d', accent: '#ff922b' },
+  anvil: { id: 'anvil', name: 'Anvil', stackInv: false, stackBox: true, color: '#495057', accent: '#adb5bd' }
 };
 
 export function isStackableInInventory() {
@@ -243,6 +327,9 @@ export function renderItemSvg(itemId) {
   if (def?.category === 'block') {
     return `<svg width="22" height="22" viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="12" rx="2" fill="${c}" stroke="${a}" stroke-width="1.5"/><line x1="5" y1="12" x2="19" y2="12" stroke="${a}" stroke-width="1.8"/><line x1="12" y1="6" x2="12" y2="12" stroke="${a}" stroke-width="1.8"/></svg>`;
   }
+  if (def?.category === 'bar') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24"><polygon points="4,15 7,8 17,8 20,15 17,18 7,18" fill="${c}" stroke="${a}" stroke-width="1.4"/><polygon points="7,8 17,8 15,12 9,12" fill="${a}"/></svg>`;
+  }
   if (def?.category === 'fish') {
     return `<svg width="22" height="22" viewBox="0 0 24 24"><ellipse cx="13" cy="12" rx="6.5" ry="4" fill="${c}"/><polygon points="7,12 2.5,8 2.5,16" fill="${a}"/><circle cx="16.5" cy="11" r="1" fill="#1b2234"/></svg>`;
   }
@@ -251,6 +338,19 @@ export function renderItemSvg(itemId) {
   }
   if (def?.category === 'fish_dish') {
     return `<svg width="22" height="22" viewBox="0 0 24 24"><ellipse cx="12" cy="14.5" rx="9" ry="5.5" fill="#e9ecef" stroke="${a}" stroke-width="1.6"/><ellipse cx="12" cy="14" rx="5.8" ry="3.2" fill="${c}"/><circle cx="15" cy="13" r="1.4" fill="${a}"/><path d="M9.5 7 Q10.5 5 9.5 3.5 M14.5 7 Q15.5 5 14.5 3.5" fill="none" stroke="${a}" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+  }
+
+  if (def?.equipSlot === 'head') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24"><path d="M5 14 C5 8, 19 8, 19 14 L19 18 L15 18 L14 14 L10 14 L9 18 L5 18 Z" fill="${c}" stroke="${a}" stroke-width="1.4"/><line x1="12" y1="6" x2="12" y2="12" stroke="${a}" stroke-width="2" stroke-linecap="round"/></svg>`;
+  }
+  if (def?.equipSlot === 'body') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24"><path d="M6 6 L10 5 L12 8 L14 5 L18 6 L20 11 L17 12 L17 19 L7 19 L7 12 L4 11 Z" fill="${c}" stroke="${a}" stroke-width="1.4"/><line x1="12" y1="9" x2="12" y2="18" stroke="${a}" stroke-width="1.5"/></svg>`;
+  }
+  if (def?.equipSlot === 'legs') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24"><path d="M6 5 L18 5 L18 19 L13.5 19 L12 11 L10.5 19 L6 19 Z" fill="${c}" stroke="${a}" stroke-width="1.4"/><line x1="6" y1="8" x2="18" y2="8" stroke="${a}" stroke-width="1.5"/></svg>`;
+  }
+  if (def?.equipSlot === 'hand' && !def?.toolSkill) {
+    return `<svg width="22" height="22" viewBox="0 0 24 24"><path d="M18 4 L19.5 5.5 L9.5 15.5 L8 14 Z" fill="${c}" stroke="${a}" stroke-width="1.2"/><line x1="6.5" y1="12.5" x2="11.5" y2="17.5" stroke="${a}" stroke-width="2.2" stroke-linecap="round"/><line x1="5" y1="19" x2="8.5" y2="15.5" stroke="#8d6e63" stroke-width="2.4" stroke-linecap="round"/></svg>`;
   }
 
   if (def?.toolSkill === 'mining') {
@@ -272,6 +372,9 @@ export function renderItemSvg(itemId) {
   }
   if (itemId === 'stove') {
     return `<svg width="22" height="22" viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="13" rx="2" fill="#3d4450" stroke="#747d8c" stroke-width="1.4"/><rect x="7" y="4" width="3" height="4" rx="1" fill="#495057"/><circle cx="12" cy="14" r="3.5" fill="#1e2229"/><path d="M12 11.2 C13.3 12.6, 13.8 14.2, 12 16 C10.2 14.2, 10.7 12.6, 12 11.2 Z" fill="${a}"/></svg>`;
+  }
+  if (itemId === 'anvil') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 8 L20 8 L20 11 C20 13, 17.5 14.5, 15 14.5 L15 17 L18 20 L6 20 L9 17 L9 14.5 C6.5 14.5, 5 12.5, 5 11 L2 9.5 Z" fill="${c}" stroke="${a}" stroke-width="1.3"/></svg>`;
   }
   return `<svg width="22" height="22" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3" fill="${c}"/></svg>`;
 }

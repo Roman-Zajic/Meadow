@@ -28,16 +28,22 @@ export function getStartStoveCost(tier) {
   return Math.pow(2, tier - 1); // Lv.1 = 1, Lv.2 = 2, Lv.3 = 4, ..., Lv.10 = 512 (cooking pts)
 }
 
+export function getStartAnvilCost(tier) {
+  return Math.pow(2, tier - 1); // Lv.1 = 1, Lv.2 = 2, Lv.3 = 4, ..., Lv.10 = 512 (smithing pts)
+}
+
 export function createInitialMastery() {
   return {
-    points: { woodcutting: 0, mining: 0, fishing: 0, cooking: 0 },
-    earned: { woodcutting: 0, mining: 0, fishing: 0, cooking: 0 },
-    permLevels: { woodcutting: 0, mining: 0, fishing: 0, cooking: 0 },
-    bonusChances: { woodcutting: {}, mining: {}, fishing: {}, cooking: {} },
+    points: { woodcutting: 0, mining: 0, fishing: 0, cooking: 0, smithing: 0 },
+    earned: { woodcutting: 0, mining: 0, fishing: 0, cooking: 0, smithing: 0 },
+    permLevels: { woodcutting: 0, mining: 0, fishing: 0, cooking: 0, smithing: 0 },
+    bonusChances: { woodcutting: {}, mining: {}, fishing: {}, cooking: {}, smithing: {} },
     startTools: { woodcutting: 1, mining: 1, fishing: 1 },
     startBagTier: 0,
     cookingUnlocked: false,
-    startStoveTier: 0
+    startStoveTier: 0,
+    smithingUnlocked: false,
+    startAnvilTier: 0
   };
 }
 
@@ -58,12 +64,20 @@ export function normalizeMastery(raw) {
   }
   base.startBagTier = Math.max(0, Math.min(10, Number(raw.startBagTier) || 0));
   base.startStoveTier = Math.max(0, Math.min(10, Number(raw.startStoveTier) || 0));
+  base.startAnvilTier = Math.max(0, Math.min(10, Number(raw.startAnvilTier) || 0));
   base.cookingUnlocked = Boolean(
     raw.cookingUnlocked ||
     base.startStoveTier > 0 ||
     base.points.cooking > 0 ||
     base.earned.cooking > 0 ||
     base.permLevels.cooking > 0
+  );
+  base.smithingUnlocked = Boolean(
+    raw.smithingUnlocked ||
+    base.startAnvilTier > 0 ||
+    base.points.smithing > 0 ||
+    base.earned.smithing > 0 ||
+    base.permLevels.smithing > 0
   );
   return base;
 }
@@ -78,6 +92,7 @@ export function getTotalPermLevels(state) {
   let sum = 0;
   for (const k of SKILL_ORDER) {
     if (k === 'cooking' && !state.mastery?.cookingUnlocked) continue;
+    if (k === 'smithing' && !state.mastery?.smithingUnlocked) continue;
     sum += state.mastery?.permLevels?.[k] ?? 0;
   }
   return sum;
@@ -100,6 +115,10 @@ export function getRoundMasteryGain(state) {
   const gains = {};
   for (const k of SKILL_ORDER) {
     if (k === 'cooking' && !state.mastery?.cookingUnlocked) {
+      gains[k] = 0;
+      continue;
+    }
+    if (k === 'smithing' && !state.mastery?.smithingUnlocked) {
       gains[k] = 0;
       continue;
     }
@@ -154,6 +173,17 @@ export function buyUnlockCooking(state) {
   }
   state.mastery.points.fishing -= 1;
   state.mastery.cookingUnlocked = true;
+  return { ok: true };
+}
+
+export function buyUnlockSmithing(state) {
+  if (!state.mastery) state.mastery = createInitialMastery();
+  if (state.mastery.smithingUnlocked) return { ok: false, reason: 'owned' };
+  if ((state.mastery.points.mining ?? 0) < 2) {
+    return { ok: false, reason: 'points' };
+  }
+  state.mastery.points.mining -= 2;
+  state.mastery.smithingUnlocked = true;
   return { ok: true };
 }
 
@@ -290,16 +320,37 @@ export function buyStartStove(state) {
   return { ok: true, tier: nextTier };
 }
 
+export function buyStartAnvil(state) {
+  if (!state.mastery) state.mastery = createInitialMastery();
+  if (!state.mastery.smithingUnlocked) return { ok: false, reason: 'locked' };
+  const current = state.mastery.startAnvilTier || 0;
+  if (current >= 10) return { ok: false, reason: 'max' };
+
+  const nextTier = current + 1;
+  const cost = getStartAnvilCost(nextTier);
+  if ((state.mastery.points.smithing ?? 0) < cost) {
+    return { ok: false, reason: 'points' };
+  }
+
+  state.mastery.points.smithing -= cost;
+  state.mastery.startAnvilTier = nextTier;
+  state.anvilLevel = Math.max(state.anvilLevel || 1, nextTier);
+
+  const hasAnvil =
+    state.tentObjects?.some((o) => o.type === 'anvil') ||
+    state.inventory?.some((s) => s && s.id === 'anvil');
+  if (!hasAnvil) {
+    addItem(state.inventory, 'anvil', 1, false);
+  }
+
+  return { ok: true, tier: nextTier };
+}
+
 export function applyStartingMasteryGear(state) {
   const m = state.mastery || createInitialMastery();
   state.inventory[0] = { id: TOOLS_BY_SKILL.mining[(m.startTools.mining || 1) - 1].id, count: 1 };
   state.inventory[1] = { id: TOOLS_BY_SKILL.woodcutting[(m.startTools.woodcutting || 1) - 1].id, count: 1 };
   state.inventory[2] = { id: TOOLS_BY_SKILL.fishing[(m.startTools.fishing || 1) - 1].id, count: 1 };
-
-  if (m.cookingUnlocked && (m.startStoveTier || 0) > 0) {
-    state.stoveLevel = m.startStoveTier;
-    state.inventory[3] = { id: 'stove', count: 1 };
-  }
 
   if (state.equipment) {
     const bagPool = [{ id: 'backpack_starter', count: 1 }];
@@ -308,5 +359,15 @@ export function applyStartingMasteryGear(state) {
       bagPool.push({ id: `backpack_${t}`, count: 1 });
     }
     equipTopThreeBags(state, bagPool);
+  }
+
+  if (m.cookingUnlocked && (m.startStoveTier || 0) > 0) {
+    state.stoveLevel = m.startStoveTier;
+    addItem(state.inventory, 'stove', 1, false);
+  }
+
+  if (m.smithingUnlocked && (m.startAnvilTier || 0) > 0) {
+    state.anvilLevel = m.startAnvilTier;
+    addItem(state.inventory, 'anvil', 1, false);
   }
 }

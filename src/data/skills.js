@@ -1,13 +1,21 @@
-import { MATERIALS_BY_CATEGORY, TOOLS_BY_SKILL } from './items.js';
+import {
+  MATERIALS_BY_CATEGORY,
+  TOOLS_BY_SKILL,
+  HELMET_TIERS,
+  LEGS_TIERS,
+  BODY_TIERS,
+  SWORD_TIERS
+} from './items.js';
 
 export const SKILLS = {
   woodcutting: { id: 'woodcutting', name: 'Woodcutting', categories: ['wood', 'timber'] },
   mining:      { id: 'mining',      name: 'Mining',      categories: ['stone', 'block'] },
   fishing:     { id: 'fishing',     name: 'Fishing',     categories: ['fish'] },
-  cooking:     { id: 'cooking',     name: 'Cooking',     categories: ['cooked_fish', 'fish_dish'] }
+  cooking:     { id: 'cooking',     name: 'Cooking',     categories: ['cooked_fish', 'fish_dish'] },
+  smithing:    { id: 'smithing',    name: 'Smithing',    categories: ['bar'] }
 };
 
-export const SKILL_ORDER = ['woodcutting', 'mining', 'fishing', 'cooking'];
+export const SKILL_ORDER = ['woodcutting', 'mining', 'fishing', 'cooking', 'smithing'];
 
 export function xpForNextLevel(level) {
   return Math.floor(40 + level * 12 + level * level * 0.4);
@@ -27,7 +35,21 @@ export function getSkillUnlocks(skillId) {
         itemName: mat.name,
         tier: mat.tier,
         xp: mat.xp || null,
-        stoveLevel: (cat === 'cooked_fish' || cat === 'fish_dish') ? mat.tier : null
+        stoveLevel: (cat === 'cooked_fish' || cat === 'fish_dish') ? mat.tier : null,
+        anvilLevel: cat === 'bar' ? mat.tier : null
+      });
+    }
+  }
+
+  if (skillId === 'smithing') {
+    for (const g of [...HELMET_TIERS, ...LEGS_TIERS, ...BODY_TIERS, ...SWORD_TIERS]) {
+      list.push({
+        level: g.unlockLevel,
+        itemId: g.id,
+        itemName: g.name,
+        tier: g.tier,
+        xp: g.xp || null,
+        anvilLevel: g.tier
       });
     }
   }

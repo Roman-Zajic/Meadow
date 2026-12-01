@@ -8,6 +8,7 @@ export const CONFIG = {
   FAST_EXTRACTION_SECONDS: 0.75,
   CRAFTING_SECONDS: 1.4,
   COOKING_SECONDS: 1.4,
+  SMITHING_SECONDS: 1.4,
   RESOURCE_REGEN_SECONDS: 60, // 1 minute regeneration when depleted
   MAX_SKILL_LEVEL: 100,
   SAVE_KEY: 'meadow_save_v3',
@@ -117,5 +118,11 @@ export const CRAFTING_TABLE_LEVELS = [
 export const STOVE_LEVELS = CRAFTING_TABLE_LEVELS.map((lvl) => ({
   level: lvl.level,
   label: `Stove (Lv.${lvl.level})`,
+  cost: lvl.cost
+}));
+
+export const ANVIL_LEVELS = CRAFTING_TABLE_LEVELS.map((lvl) => ({
+  level: lvl.level,
+  label: `Anvil (Lv.${lvl.level})`,
   cost: lvl.cost
 }));

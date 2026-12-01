@@ -31,11 +31,12 @@ export function validateCredentials(name, password) {
   return null;
 }
 
-export function getTotalScore(skills, masteryEarned = null, permLevels = null, cookingUnlocked = false) {
+export function getTotalScore(skills, masteryEarned = null, permLevels = null, cookingUnlocked = false, smithingUnlocked = false) {
   let totalLevel = 0;
   let totalMastery = 0;
   for (const k of SKILL_ORDER) {
     if (k === 'cooking' && !cookingUnlocked) continue;
+    if (k === 'smithing' && !smithingUnlocked) continue;
     const lvl = (skills?.[k]?.level ?? 1) + (permLevels?.[k] ?? 0);
     totalLevel += lvl;
     totalMastery += masteryEarned?.[k] ?? 0;
@@ -116,9 +117,9 @@ export async function registerCharacter(name, password) {
 
     const passHash = await hashPassword(key, password);
     const skills = createInitialSkills();
-    const permLevels = { woodcutting: 0, mining: 0, fishing: 0, cooking: 0 };
-    const masteryEarned = { woodcutting: 0, mining: 0, fishing: 0, cooking: 0 };
-    const { totalLevel, totalMastery } = getTotalScore(skills, masteryEarned, permLevels, false);
+    const permLevels = { woodcutting: 0, mining: 0, fishing: 0, cooking: 0, smithing: 0 };
+    const masteryEarned = { woodcutting: 0, mining: 0, fishing: 0, cooking: 0, smithing: 0 };
+    const { totalLevel, totalMastery } = getTotalScore(skills, masteryEarned, permLevels, false, false);
 
     const record = {
       name: name.trim(),
@@ -127,6 +128,7 @@ export async function registerCharacter(name, password) {
       permLevels,
       masteryEarned,
       cookingUnlocked: false,
+      smithingUnlocked: false,
       totalLevel,
       totalMastery,
       saveData: null,
@@ -174,10 +176,11 @@ export async function loginCharacter(name, password) {
 
 export async function syncPlayerToRepo(state, saveData = null) {
   if (!state.account) return { ok: false };
-  const masteryEarned = state.mastery?.earned || { woodcutting: 0, mining: 0, fishing: 0, cooking: 0 };
-  const permLevels = state.mastery?.permLevels || { woodcutting: 0, mining: 0, fishing: 0, cooking: 0 };
+  const masteryEarned = state.mastery?.earned || { woodcutting: 0, mining: 0, fishing: 0, cooking: 0, smithing: 0 };
+  const permLevels = state.mastery?.permLevels || { woodcutting: 0, mining: 0, fishing: 0, cooking: 0, smithing: 0 };
   const cookingUnlocked = Boolean(state.mastery?.cookingUnlocked);
-  const { totalLevel, totalMastery } = getTotalScore(state.skills, masteryEarned, permLevels, cookingUnlocked);
+  const smithingUnlocked = Boolean(state.mastery?.smithingUnlocked);
+  const { totalLevel, totalMastery } = getTotalScore(state.skills, masteryEarned, permLevels, cookingUnlocked, smithingUnlocked);
   const record = {
     name: state.account.name,
     passHash: state.account.passHash,
@@ -185,6 +188,7 @@ export async function syncPlayerToRepo(state, saveData = null) {
     permLevels,
     masteryEarned,
     cookingUnlocked,
+    smithingUnlocked,
     totalLevel,
     totalMastery,
     saveData: saveData || buildSavePayload(state),
@@ -207,21 +211,26 @@ export async function fetchAllPlayers() {
       .map(([key, p]) => {
         const skills = p.skills || {};
         const permLevels = p.permLevels || p.saveData?.mastery?.permLevels || {
-          woodcutting: 0, mining: 0, fishing: 0, cooking: 0
+          woodcutting: 0, mining: 0, fishing: 0, cooking: 0, smithing: 0
         };
         const masteryEarned = p.masteryEarned || p.saveData?.mastery?.earned || {
-          woodcutting: 0, mining: 0, fishing: 0, cooking: 0
+          woodcutting: 0, mining: 0, fishing: 0, cooking: 0, smithing: 0
         };
         const cookingUnlocked = Boolean(
           p.cookingUnlocked ??
           p.saveData?.mastery?.cookingUnlocked ??
           ((skills.cooking?.level ?? 1) > 1 || (permLevels.cooking ?? 0) > 0)
         );
+        const smithingUnlocked = Boolean(
+          p.smithingUnlocked ??
+          p.saveData?.mastery?.smithingUnlocked ??
+          ((skills.smithing?.level ?? 1) > 1 || (permLevels.smithing ?? 0) > 0)
+        );
         const effectiveSkills = {};
         for (const k of SKILL_ORDER) {
           effectiveSkills[k] = (skills[k]?.level ?? 1) + (permLevels[k] ?? 0);
         }
-        const computed = getTotalScore(skills, masteryEarned, permLevels, cookingUnlocked);
+        const computed = getTotalScore(skills, masteryEarned, permLevels, cookingUnlocked, smithingUnlocked);
         return {
           key,
           name: p.name,
@@ -230,6 +239,7 @@ export async function fetchAllPlayers() {
           effectiveSkills,
           masteryEarned,
           cookingUnlocked,
+          smithingUnlocked,
           totalLevel: computed.totalLevel,
           totalMastery: computed.totalMastery
         };

@@ -83,6 +83,7 @@ export function buildSavePayload(state) {
     tentLevel: state.tentLevel,
     craftingTableLevel: state.craftingTableLevel,
     stoveLevel: state.stoveLevel,
+    anvilLevel: state.anvilLevel,
     tentSize: state.tentSize,
     tentObjects: state.tentObjects,
     skills: state.skills,
@@ -121,6 +122,7 @@ export function applySaveToState(state, data) {
   state.tentLevel = data.tentLevel ?? 1;
   state.craftingTableLevel = data.craftingTableLevel ?? 1;
   state.stoveLevel = data.stoveLevel ?? 1;
+  state.anvilLevel = data.anvilLevel ?? 1;
   state.tentSize = data.tentSize ?? { w: 4, h: 4 };
 
   const baseSkills = createInitialSkills();

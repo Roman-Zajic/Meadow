@@ -44,6 +44,8 @@ export function findClosestInteractable(state) {
         candidates.push({ type: 'craft', ref: obj, label: 'Crafting Table (E)', x: cx, y: cy, range: 1.25 });
       } else if (obj.type === 'stove') {
         candidates.push({ type: 'stove', ref: obj, label: 'Use Stove (E)', x: cx, y: cy, range: 1.25 });
+      } else if (obj.type === 'anvil') {
+        candidates.push({ type: 'anvil', ref: obj, label: 'Use Anvil (E)', x: cx, y: cy, range: 1.25 });
       }
     }
   } else if (state.world) {

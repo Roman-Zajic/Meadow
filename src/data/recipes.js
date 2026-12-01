@@ -3,6 +3,11 @@ import {
   STONE_TIERS,
   TIMBER_TIERS,
   BLOCK_TIERS,
+  BAR_TIERS,
+  HELMET_TIERS,
+  LEGS_TIERS,
+  BODY_TIERS,
+  SWORD_TIERS,
   FISH_TIERS,
   COOKED_FISH_TIERS,
   FISH_DISH_TIERS,
@@ -167,6 +172,19 @@ export const RECIPES = [
       { category: 'block', name: 'Any Block', count: 1 }
     ]
   },
+  {
+    id: 'anvil',
+    output: 'anvil',
+    count: 1,
+    minTableLevel: 1,
+    requiresSmithingUnlocked: true,
+    xp: 60,
+    xpSkills: ['woodcutting', 'mining'],
+    ingredients: [
+      { category: 'timber', name: 'Any Timber', count: 1 },
+      { category: 'block', name: 'Any Block', count: 1 }
+    ]
+  },
   ...backpackRecipes,
   ...starterToolRecipes,
   ...toolRecipes
@@ -197,4 +215,72 @@ const fishDishRecipes = FISH_DISH_TIERS.map((fd) => ({
 export const COOKING_RECIPES = [
   ...cookedFishRecipes,
   ...fishDishRecipes
+];
+
+const barRecipes = BAR_TIERS.map((bar) => ({
+  id: bar.id,
+  output: bar.id,
+  count: 1,
+  smithType: 'bar',
+  minAnvilLevel: bar.tier,
+  reqSkill: { id: 'smithing', level: bar.unlockLevel },
+  xp: bar.xp,
+  xpSkills: ['smithing'],
+  ingredients: [{ id: bar.sourceId, count: 2 }]
+}));
+
+const helmetRecipes = HELMET_TIERS.map((h) => ({
+  id: h.id,
+  output: h.id,
+  count: 1,
+  smithType: 'armor',
+  minAnvilLevel: h.tier,
+  reqSkill: { id: 'smithing', level: h.unlockLevel },
+  xp: h.xp,
+  xpSkills: ['smithing'],
+  ingredients: [{ id: h.sourceId, count: 2 }]
+}));
+
+const legsRecipes = LEGS_TIERS.map((l) => ({
+  id: l.id,
+  output: l.id,
+  count: 1,
+  smithType: 'armor',
+  minAnvilLevel: l.tier,
+  reqSkill: { id: 'smithing', level: l.unlockLevel },
+  xp: l.xp,
+  xpSkills: ['smithing'],
+  ingredients: [{ id: l.sourceId, count: 3 }]
+}));
+
+const bodyRecipes = BODY_TIERS.map((b) => ({
+  id: b.id,
+  output: b.id,
+  count: 1,
+  smithType: 'armor',
+  minAnvilLevel: b.tier,
+  reqSkill: { id: 'smithing', level: b.unlockLevel },
+  xp: b.xp,
+  xpSkills: ['smithing'],
+  ingredients: [{ id: b.sourceId, count: 5 }]
+}));
+
+const swordRecipes = SWORD_TIERS.map((s) => ({
+  id: s.id,
+  output: s.id,
+  count: 1,
+  smithType: 'sword',
+  minAnvilLevel: s.tier,
+  reqSkill: { id: 'smithing', level: s.unlockLevel },
+  xp: s.xp,
+  xpSkills: ['smithing'],
+  ingredients: [{ id: s.sourceId, count: 3 }]
+}));
+
+export const SMITHING_RECIPES = [
+  ...barRecipes,
+  ...helmetRecipes,
+  ...legsRecipes,
+  ...bodyRecipes,
+  ...swordRecipes
 ];

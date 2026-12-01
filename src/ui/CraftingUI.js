@@ -179,11 +179,16 @@ export class CraftingUI {
     const hasSkill = !r.reqSkill ||
       getEffectiveSkillLevel(this.state, r.reqSkill.id) >= r.reqSkill.level;
     const hasCooking = !r.requiresCookingUnlocked || Boolean(this.state.mastery?.cookingUnlocked);
+    const hasSmithing = !r.requiresSmithingUnlocked || Boolean(this.state.mastery?.smithingUnlocked);
 
     const owned = countIngredientAcrossSources(sources, { id: r.output });
 
     const cookReqHtml = this.filterMode === 'all' && r.requiresCookingUnlocked && !hasCooking
       ? `<span class="ing-chip req-miss" title="Unlock Cooking in Fishing Mastery">Cook</span>`
+      : '';
+
+    const smithReqHtml = this.filterMode === 'all' && r.requiresSmithingUnlocked && !hasSmithing
+      ? `<span class="ing-chip req-miss" title="Unlock Smithing in Mining Mastery">Smith</span>`
       : '';
 
     const tableReqHtml = this.filterMode === 'all' && reqTable > 1
@@ -203,7 +208,7 @@ export class CraftingUI {
       ${renderItemSvg(r.output)}
       <div class="recipe-text">
         <div class="recipe-name">${itemDef.name}${owned > 0 ? ` <span class="owned-badge">×${owned}</span>` : ''}</div>
-        <div class="recipe-req">${cookReqHtml}${tableReqHtml}${skillReqHtml}${this.renderIngredientsHtml(r.ingredients, sources)}</div>
+        <div class="recipe-req">${cookReqHtml}${smithReqHtml}${tableReqHtml}${skillReqHtml}${this.renderIngredientsHtml(r.ingredients, sources)}</div>
       </div>
     `;
 
@@ -282,8 +287,9 @@ export class CraftingUI {
       const hasSkill = !r.reqSkill ||
         getEffectiveSkillLevel(this.state, r.reqSkill.id) >= r.reqSkill.level;
       const hasCooking = !r.requiresCookingUnlocked || Boolean(this.state.mastery?.cookingUnlocked);
+      const hasSmithing = !r.requiresSmithingUnlocked || Boolean(this.state.mastery?.smithingUnlocked);
 
-      if (this.filterMode === 'available' && (!hasTable || !hasSkill || !hasCooking)) {
+      if (this.filterMode === 'available' && (!hasTable || !hasSkill || !hasCooking || !hasSmithing)) {
         continue;
       }
 

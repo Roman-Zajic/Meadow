@@ -311,6 +311,9 @@ export function canStartCraftRecipe(state, recipe) {
   if (recipe.requiresCookingUnlocked && !state.mastery?.cookingUnlocked) {
     return { ok: false, reason: 'locked' };
   }
+  if (recipe.requiresSmithingUnlocked && !state.mastery?.smithingUnlocked) {
+    return { ok: false, reason: 'locked' };
+  }
   if ((state.craftingTableLevel || 1) < (recipe.minTableLevel || 1)) {
     return { ok: false, reason: 'table' };
   }
@@ -442,6 +445,63 @@ export function cookRecipe(state, recipe) {
   if (xp > 0) {
     const levelResult = grantSkillXp(state, 'cooking', xp);
     xpGrants.push({ skillId: 'cooking', xp, levelResult });
+  }
+
+  return { ok: true, count: recipe.count + bonusAdded, xpGrants };
+}
+
+export function canStartSmithRecipe(state, recipe) {
+  if (!state.mastery?.smithingUnlocked) {
+    return { ok: false, reason: 'locked' };
+  }
+  if ((state.anvilLevel || 1) < (recipe.minAnvilLevel || 1)) {
+    return { ok: false, reason: 'anvil' };
+  }
+  if (recipe.reqSkill) {
+    const lvl = getEffectiveSkillLevel(state, recipe.reqSkill.id);
+    if (lvl < recipe.reqSkill.level) return { ok: false, reason: 'skill' };
+  }
+
+  const sources = getAllResourceSources(state);
+  if (!canCraftFromSources(sources, recipe.ingredients)) return { ok: false, reason: 'missing' };
+
+  const simSources = sources.map((grid) => grid.map((s) => (s ? { ...s } : null)));
+  for (const ing of recipe.ingredients) {
+    consumeIngredientFromSources(simSources, ing);
+  }
+  if (!addItem(simSources[0], recipe.output, recipe.count, false)) {
+    return { ok: false, reason: 'full' };
+  }
+  return { ok: true };
+}
+
+export function smithRecipe(state, recipe) {
+  const check = canStartSmithRecipe(state, recipe);
+  if (!check.ok) return check;
+
+  const sources = getAllResourceSources(state);
+  for (const ing of recipe.ingredients) {
+    consumeIngredientFromSources(sources, ing);
+  }
+
+  addItem(state.inventory, recipe.output, recipe.count, false);
+
+  const bonusPct = getBonusResourceChance(state, 'smithing');
+  const extraRolls = Math.floor(bonusPct / 100) + (Math.random() < (bonusPct % 100) / 100 ? 1 : 0);
+  let bonusAdded = 0;
+  for (let i = 0; i < extraRolls; i++) {
+    if (addItem(state.inventory, recipe.output, 1, false)) {
+      bonusAdded++;
+    } else {
+      break;
+    }
+  }
+
+  const xp = recipe.xp || 0;
+  const xpGrants = [];
+  if (xp > 0) {
+    const levelResult = grantSkillXp(state, 'smithing', xp);
+    xpGrants.push({ skillId: 'smithing', xp, levelResult });
   }
 
   return { ok: true, count: recipe.count + bonusAdded, xpGrants };

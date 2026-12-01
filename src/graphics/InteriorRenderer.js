@@ -94,7 +94,7 @@ export function renderTentScene(ctx, state, camera, viewW, viewH, time) {
 
   if (
     state.arrange.active &&
-    (state.arrange.mode === 'place_chest' || state.arrange.mode === 'place_stove' || state.arrange.movingObj)
+    (state.arrange.mode === 'place_chest' || state.arrange.mode === 'place_stove' || state.arrange.mode === 'place_anvil' || state.arrange.movingObj)
   ) {
     const arr = state.arrange;
     const objW = arr.mode === 'move' ? arr.movingObj.w : 1;
@@ -127,6 +127,7 @@ function drawFurniture(ctx, obj, isHighlighted, state, camera, viewW, viewH, tim
   else if (obj.type === 'chest') drawChest(ctx, obj, isHighlighted, camera, viewW, viewH, time);
   else if (obj.type === 'craft') drawCraftingTable(ctx, obj, isHighlighted, (state.craftingTableLevel || 1) >= 2, camera, viewW, viewH, time);
   else if (obj.type === 'stove') drawStove(ctx, obj, isHighlighted, (state.stoveLevel || 1) >= 2, camera, viewW, viewH, time);
+  else if (obj.type === 'anvil') drawAnvil(ctx, obj, isHighlighted, (state.anvilLevel || 1) >= 2, camera, viewW, viewH, time);
 }
 
 function drawBed(ctx, obj, isHighlighted, camera, viewW, viewH, time) {
@@ -231,4 +232,45 @@ function drawStove(ctx, obj, isHighlighted, isUpgraded, camera, viewW, viewH, ti
   ctx.beginPath();
   ctx.roundRect(tl.x + 7, tl.y + 5, w - 14, 7, 2);
   ctx.fill();
+}
+
+function drawAnvil(ctx, obj, isHighlighted, isUpgraded, camera, viewW, viewH, time) {
+  const tl = camera.worldToScreen(obj.x + 0.14, obj.y + 0.18, 0, viewW, viewH);
+  const br = camera.worldToScreen(obj.x + 0.86, obj.y + 0.86, 0, viewW, viewH);
+  const w = br.x - tl.x;
+  const h = br.y - tl.y;
+
+  if (isHighlighted) drawInteriorGlow(ctx, tl.x + w * 0.5, tl.y + h * 0.5, w * 0.78, h * 0.82, time);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  ctx.fillRect(tl.x + 2, tl.y + 4, w, h + 2);
+
+  // Wooden base block
+  ctx.fillStyle = '#5c402c';
+  ctx.beginPath();
+  ctx.roundRect(tl.x + 4, tl.y, w - 8, h + 2, 3);
+  ctx.fill();
+
+  // Iron anvil waist
+  ctx.fillStyle = isUpgraded ? '#495057' : '#343a40';
+  ctx.fillRect(tl.x + w * 0.28, tl.y - 8, w * 0.44, 10);
+
+  // Anvil horn & top
+  ctx.fillStyle = isUpgraded ? '#adb5bd' : '#6c757d';
+  ctx.beginPath();
+  ctx.moveTo(tl.x - 2, tl.y - 12);
+  ctx.lineTo(tl.x + w + 2, tl.y - 12);
+  ctx.lineTo(tl.x + w - 4, tl.y - 6);
+  ctx.lineTo(tl.x + 6, tl.y - 6);
+  ctx.closePath();
+  ctx.fill();
+
+  if (isUpgraded) {
+    ctx.strokeStyle = 'rgba(125, 249, 255, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(tl.x + 2, tl.y - 11);
+    ctx.lineTo(tl.x + w - 2, tl.y - 11);
+    ctx.stroke();
+  }
 }

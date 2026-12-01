@@ -15,8 +15,10 @@ import {
   createDefaultInventory,
   canStartCraftRecipe,
   canStartCookRecipe,
+  canStartSmithRecipe,
   craftRecipe,
-  cookRecipe
+  cookRecipe,
+  smithRecipe
 } from './systems/InventorySystem.js';
 import { getBestToolTier, createInitialSkills } from './systems/SkillsSystem.js';
 import {
@@ -41,6 +43,7 @@ import { PromptUI } from './ui/PromptUI.js';
 import { InventoryUI } from './ui/InventoryUI.js';
 import { CraftingUI } from './ui/CraftingUI.js';
 import { StoveUI } from './ui/StoveUI.js';
+import { AnvilUI } from './ui/AnvilUI.js';
 import { SkillsUI } from './ui/SkillsUI.js';
 import { RankingUI } from './ui/RankingUI.js';
 import { ChatUI } from './ui/ChatUI.js';
@@ -122,6 +125,18 @@ const stoveUI = new StoveUI(
   (msg) => promptUI.showToast(msg)
 );
 
+const anvilUI = new AnvilUI(
+  state,
+  (recipe) => startCraftTask('smith', recipe),
+  () => cancelCraftTask(),
+  () => {
+    inventoryUI.render();
+    skillsUI.renderCorner();
+  },
+  (anvilObj) => pickUpTentObject(anvilObj),
+  (msg) => promptUI.showToast(msg)
+);
+
 const masteryUI = new MasteryUI(
   state,
   () => performEndRound(),
@@ -177,6 +192,7 @@ function closeAllModals() {
   inventoryUI.closeContainer();
   craftingUI.close();
   stoveUI.close();
+  anvilUI.close();
   skillsUI.closeModal();
   masteryUI.close();
 }
@@ -189,10 +205,16 @@ modalOverlay.addEventListener('click', (e) => {
   if (e.target === modalOverlay || e.target.dataset.close) closeAllModals();
 });
 
-// --- Timed Crafting & Cooking ---
+// --- Timed Crafting, Cooking & Smithing ---
 function isSingleCraftRecipe(recipe) {
   const def = ITEMS[recipe?.output];
-  return Boolean(def?.toolSkill || recipe?.output === 'chest' || recipe?.output === 'stove');
+  return Boolean(
+    def?.toolSkill ||
+    (def?.equipSlot && def.equipSlot !== 'bag') ||
+    recipe?.output === 'chest' ||
+    recipe?.output === 'stove' ||
+    recipe?.output === 'anvil'
+  );
 }
 
 function cancelCraftTask() {
@@ -203,6 +225,7 @@ function cancelCraftTask() {
     state.craftTask.label = '';
     if (craftingUI.isOpen()) craftingUI.render();
     if (stoveUI.isOpen()) stoveUI.render();
+    if (anvilUI.isOpen()) anvilUI.render();
   }
 }
 
@@ -210,7 +233,9 @@ function startCraftTask(mode, recipe) {
   if (state.craftTask?.active) return;
   const check = mode === 'cook'
     ? canStartCookRecipe(state, recipe)
-    : canStartCraftRecipe(state, recipe);
+    : mode === 'smith'
+      ? canStartSmithRecipe(state, recipe)
+      : canStartCraftRecipe(state, recipe);
 
   if (!check.ok) {
     if (check.reason === 'full') promptUI.showToast('Backpack is full!');
@@ -218,17 +243,24 @@ function startCraftTask(mode, recipe) {
   }
 
   const itemDef = ITEMS[recipe.output];
+  const duration = mode === 'cook'
+    ? CONFIG.COOKING_SECONDS
+    : mode === 'smith'
+      ? CONFIG.SMITHING_SECONDS
+      : CONFIG.CRAFTING_SECONDS;
+
   state.craftTask = {
     active: true,
     mode,
     recipe,
     label: itemDef?.name || recipe.output,
     progress: 0,
-    duration: mode === 'cook' ? CONFIG.COOKING_SECONDS : CONFIG.CRAFTING_SECONDS
+    duration
   };
 
   if (craftingUI.isOpen()) craftingUI.render();
   if (stoveUI.isOpen()) stoveUI.render();
+  if (anvilUI.isOpen()) anvilUI.render();
 }
 
 function updateCraftTask(dt) {
@@ -238,13 +270,20 @@ function updateCraftTask(dt) {
   task.progress += dt / task.duration;
   if (craftingUI.isOpen()) craftingUI.updateProgress(task);
   if (stoveUI.isOpen()) stoveUI.updateProgress(task);
+  if (anvilUI.isOpen()) anvilUI.updateProgress(task);
 
   if (task.progress < 1) return;
 
   const mode = task.mode;
   const recipe = task.recipe;
-  const res = mode === 'cook' ? cookRecipe(state, recipe) : craftRecipe(state, recipe);
+  const res = mode === 'cook'
+    ? cookRecipe(state, recipe)
+    : mode === 'smith'
+      ? smithRecipe(state, recipe)
+      : craftRecipe(state, recipe);
+
   const itemDef = ITEMS[recipe.output];
+  const verb = mode === 'cook' ? 'Cooked' : mode === 'smith' ? 'Smithed' : 'Crafted';
 
   if (res.ok) {
     const levelUps = (res.xpGrants || []).filter((g) => g.levelResult?.leveledUp);
@@ -256,21 +295,23 @@ function updateCraftTask(dt) {
       const lvlMsg = levelUps
         .map((g) => `${SKILLS[g.skillId].name} Lv.${g.levelResult.newLevel}`)
         .join(', ');
-      promptUI.showToast(`${mode === 'cook' ? 'Cooked' : 'Crafted'} ${itemDef.name}! Reached ${lvlMsg}!`);
+      promptUI.showToast(`${verb} ${itemDef.name}! Reached ${lvlMsg}!`);
     } else if (res.xpGrants?.length === 1) {
       const g = res.xpGrants[0];
       const countPrefix = res.count > 1 ? `+${res.count} ` : '';
-      promptUI.showToast(`${mode === 'cook' ? 'Cooked' : 'Crafted'} ${countPrefix}${itemDef.name}! (+${g.xp} ${SKILLS[g.skillId].name} XP)`);
+      promptUI.showToast(`${verb} ${countPrefix}${itemDef.name}! (+${g.xp} ${SKILLS[g.skillId].name} XP)`);
     } else if (res.xpGrants?.length > 1) {
-      promptUI.showToast(`Crafted ${itemDef.name}! (+${res.xpGrants[0].xp} All Skills XP)`);
+      promptUI.showToast(`${verb} ${itemDef.name}! (+${res.xpGrants[0].xp} All Skills XP)`);
     } else {
-      promptUI.showToast(`${mode === 'cook' ? 'Cooked' : 'Crafted'} ${itemDef.name}!`);
+      promptUI.showToast(`${verb} ${itemDef.name}!`);
     }
 
     const nextCheck = !isSingleCraftRecipe(recipe) && (
       mode === 'cook'
         ? canStartCookRecipe(state, recipe)
-        : canStartCraftRecipe(state, recipe)
+        : mode === 'smith'
+          ? canStartSmithRecipe(state, recipe)
+          : canStartCraftRecipe(state, recipe)
     );
 
     if (nextCheck && nextCheck.ok) {
@@ -293,6 +334,7 @@ function updateCraftTask(dt) {
   skillsUI.renderCorner();
   if (craftingUI.isOpen()) craftingUI.render();
   if (stoveUI.isOpen()) stoveUI.render();
+  if (anvilUI.isOpen()) anvilUI.render();
 }
 
 // --- Prestige / End Round ---
@@ -310,6 +352,7 @@ function performEndRound() {
   state.tentLevel = 1;
   state.craftingTableLevel = 1;
   state.stoveLevel = 1;
+  state.anvilLevel = 1;
   state.tentSize = { w: 4, h: 4 };
   state.tentObjects = createDefaultTentObjects();
   state.skills = createInitialSkills();
@@ -371,8 +414,8 @@ function toggleArrangeMode() {
 
 function startPlaceTentItemMode(slotIdx, itemId) {
   if (state.location !== 'tent' || isModalOpen()) return;
-  const targetMode = itemId === 'stove' ? 'place_stove' : 'place_chest';
-  const itemName = itemId === 'stove' ? 'Stove' : 'Chest';
+  const targetMode = itemId === 'stove' ? 'place_stove' : itemId === 'anvil' ? 'place_anvil' : 'place_chest';
+  const itemName = ITEMS[itemId]?.name || 'Item';
 
   if (state.arrange.active && state.arrange.mode === targetMode && state.arrange.chestSlotIdx === slotIdx) {
     cancelArrangeMode();
@@ -405,15 +448,16 @@ function pickUpTentObject(obj) {
     closeAllModals();
     inventoryUI.render();
     promptUI.showToast('Took Chest to Inventory');
-  } else if (obj.type === 'stove') {
-    if (!addItem(state.inventory, 'stove', 1, false)) {
+  } else if (obj.type === 'stove' || obj.type === 'anvil') {
+    const label = ITEMS[obj.type]?.name || obj.type;
+    if (!addItem(state.inventory, obj.type, 1, false)) {
       promptUI.showToast('Backpack is full!');
       return;
     }
     state.tentObjects = state.tentObjects.filter((o) => o.id !== obj.id);
     closeAllModals();
     inventoryUI.render();
-    promptUI.showToast('Took Stove to Inventory');
+    promptUI.showToast(`Took ${label} to Inventory`);
   }
 }
 
@@ -446,6 +490,8 @@ function findClickedTarget(sx, sy, sceneW, sceneH) {
           hits.push({ type: 'craft', ref: obj, label: 'Crafting Table (E)', x: cx, y: cy, range: 1.25, sortY: obj.y + obj.h });
         } else if (obj.type === 'stove') {
           hits.push({ type: 'stove', ref: obj, label: 'Use Stove (E)', x: cx, y: cy, range: 1.25, sortY: obj.y + obj.h });
+        } else if (obj.type === 'anvil') {
+          hits.push({ type: 'anvil', ref: obj, label: 'Use Anvil (E)', x: cx, y: cy, range: 1.25, sortY: obj.y + obj.h });
         }
       }
     }
@@ -556,7 +602,7 @@ function findClickedTarget(sx, sy, sceneW, sceneH) {
 
 function isPendingValid(pending) {
   if (!pending) return false;
-  if (['exit', 'bed', 'container', 'craft', 'stove'].includes(pending.type)) {
+  if (['exit', 'bed', 'container', 'craft', 'stove', 'anvil'].includes(pending.type)) {
     return state.location === 'tent';
   }
   if (pending.type === 'tent') return state.location === 'plain';
@@ -628,7 +674,11 @@ canvas.addEventListener('pointermove', (e) => {
     if (state.arrange.mode === 'move' && state.arrange.movingObj) {
       const obj = state.arrange.movingObj;
       state.arrange.valid = isPlacementValid(state, obj.w, obj.h, gx, gy, obj.id);
-    } else if (state.arrange.mode === 'place_chest' || state.arrange.mode === 'place_stove') {
+    } else if (
+      state.arrange.mode === 'place_chest' ||
+      state.arrange.mode === 'place_stove' ||
+      state.arrange.mode === 'place_anvil'
+    ) {
       state.arrange.valid = isPlacementValid(state, 1, 1, gx, gy, null);
     }
     return;
@@ -657,26 +707,34 @@ canvas.addEventListener('click', (e) => {
   state.arrange.hoverX = gx;
   state.arrange.hoverY = gy;
 
-  if (state.arrange.mode === 'place_chest' || state.arrange.mode === 'place_stove') {
+  if (
+    state.arrange.mode === 'place_chest' ||
+    state.arrange.mode === 'place_stove' ||
+    state.arrange.mode === 'place_anvil'
+  ) {
     if (!isPlacementValid(state, 1, 1, gx, gy, null)) {
       promptUI.showToast('Place only on empty tiles (not door or under player)');
       return;
     }
-    const isStove = state.arrange.mode === 'place_stove';
+    const objType = state.arrange.mode === 'place_stove'
+      ? 'stove'
+      : state.arrange.mode === 'place_anvil'
+        ? 'anvil'
+        : 'chest';
     const obj = {
-      id: `${isStove ? 'stove' : 'chest'}_${Date.now()}`,
-      type: isStove ? 'stove' : 'chest',
+      id: `${objType}_${Date.now()}`,
+      type: objType,
       x: gx,
       y: gy,
       w: 1,
       h: 1
     };
-    if (!isStove) obj.container = new Array(16).fill(null);
+    if (objType === 'chest') obj.container = new Array(16).fill(null);
 
     state.tentObjects.push(obj);
     state.inventory[state.arrange.chestSlotIdx] = null;
     cancelArrangeMode();
-    promptUI.showToast(isStove ? 'Placed Stove!' : 'Placed Chest!');
+    promptUI.showToast(`Placed ${ITEMS[objType].name}!`);
     return;
   }
 
@@ -747,6 +805,10 @@ function triggerInteraction() {
     input.clear();
     state.player.target = null;
     stoveUI.open(target.ref);
+  } else if (target.type === 'anvil') {
+    input.clear();
+    state.player.target = null;
+    anvilUI.open(target.ref);
   } else if (target.type === 'stone') {
     if (getBestToolTier(state, 'mining') < 1) {
       promptUI.showToast('Equip a Pickaxe to mine!');
