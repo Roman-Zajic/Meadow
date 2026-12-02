@@ -1,0 +1,29 @@
+{
+  "permLevelBaseCost": 1,
+  "permLevelStepCost": 1,
+  "bonusChancePerks": [
+    { "id": "bonus_5",   "pct": 5,   "cost": 2 },
+    { "id": "bonus_10",  "pct": 10,  "cost": 5 },
+    { "id": "bonus_20",  "pct": 20,  "cost": 10 },
+    { "id": "bonus_50",  "pct": 50,  "cost": 50 },
+    { "id": "bonus_100", "pct": 100, "cost": 150 }
+  ],
+  "toolCostBase": 2,
+  "bagCostBase": 2,
+  "bagCostSkills": ["woodcutting", "mining", "fishing"],
+  "stationCostBase": 2,
+  "skillUnlocks": {
+    "cooking":     { "unlockKey": "cookingUnlocked",     "costs": { "fishing": 1 },                                           "stationIcon": "stove" },
+    "smithing":    { "unlockKey": "smithingUnlocked",    "costs": { "mining": 2 },                                            "stationIcon": "anvil" },
+    "foraging":    { "unlockKey": "foragingUnlocked",    "costs": { "woodcutting": 3, "mining": 3, "fishing": 3 },            "grantTool": "sickle", "stationIcon": "sickle" },
+    "alchemy":     { "unlockKey": "alchemyUnlocked",     "costs": { "foraging": 1 },                 "requires": "foraging",  "stationIcon": "alchemy_table" },
+    "hunting":     { "unlockKey": "huntingUnlocked",     "costs": { "woodcutting": 3, "mining": 3, "fishing": 3, "smithing": 3 }, "requires": "smithing", "stationIcon": "sword_rough" },
+    "leatherwork": { "unlockKey": "leatherworkUnlocked", "costs": { "hunting": 1 },                  "requires": "hunting",   "stationIcon": "tanning_rack" }
+  },
+  "stations": {
+    "cooking":     { "tierKey": "startStoveTier",        "levelKey": "stoveLevel",        "itemId": "stove",         "label": "Stove" },
+    "smithing":    { "tierKey": "startAnvilTier",        "levelKey": "anvilLevel",        "itemId": "anvil",         "label": "Anvil" },
+    "alchemy":     { "tierKey": "startAlchemyTableTier", "levelKey": "alchemyTableLevel", "itemId": "alchemy_table", "label": "Alchemy Table" },
+    "leatherwork": { "tierKey": "startTanningRackTier",  "levelKey": "tanningRackLevel",  "itemId": "tanning_rack",  "label": "Tanning Rack" }
+  }
+}

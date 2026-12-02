@@ -1,0 +1,14 @@
+{
+  "order": ["woodcutting", "mining", "fishing", "foraging", "hunting", "cooking", "smithing", "alchemy", "leatherwork"],
+  "skills": {
+    "woodcutting": { "id": "woodcutting", "name": "Woodcutting", "shortName": "Wood",    "kind": "gathering",  "categories": ["wood", "timber"],                                  "unlockedByDefault": true },
+    "mining":      { "id": "mining",      "name": "Mining",      "shortName": "Mine",    "kind": "gathering",  "categories": ["stone", "block"],                                  "unlockedByDefault": true },
+    "fishing":     { "id": "fishing",     "name": "Fishing",     "shortName": "Fish",    "kind": "gathering",  "categories": ["fish"],                                            "unlockedByDefault": true },
+    "foraging":    { "id": "foraging",    "name": "Foraging",    "shortName": "Forage",  "kind": "gathering",  "categories": ["herb"],                                            "unlockedByDefault": false },
+    "hunting":     { "id": "hunting",     "name": "Hunting",     "shortName": "Hunt",    "kind": "gathering",  "categories": ["meat", "rawhide"],                                 "unlockedByDefault": false },
+    "cooking":     { "id": "cooking",     "name": "Cooking",     "shortName": "Cook",    "kind": "processing", "station": "stove",         "categories": ["cooked_fish", "fish_dish", "cooked_meat", "meat_dish"], "unlockedByDefault": false },
+    "smithing":    { "id": "smithing",    "name": "Smithing",    "shortName": "Smith",   "kind": "processing", "station": "anvil",         "categories": ["bar"],                                             "unlockedByDefault": false },
+    "alchemy":     { "id": "alchemy",     "name": "Alchemy",     "shortName": "Alch",    "kind": "processing", "station": "alchemy_table", "categories": ["herb_bundle", "potion"],                           "unlockedByDefault": false },
+    "leatherwork": { "id": "leatherwork", "name": "Leatherwork", "shortName": "Leather", "kind": "processing", "station": "tanning_rack",  "categories": ["leather"],                                         "unlockedByDefault": false }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "craftingStandalone": [
+    { "id": "chest",         "output": "chest",         "count": 1, "minTableLevel": 1, "xp": 75, "xpSkills": ["woodcutting"], "single": true, "ingredients": [{ "category": "timber", "name": "Any Timber", "count": 5 }] },
+    { "id": "stove",         "output": "stove",         "count": 1, "minTableLevel": 1, "xp": 60, "xpSkills": ["woodcutting", "mining"], "requiresSkillUnlocked": "cooking",     "single": true, "ingredients": [{ "category": "timber", "name": "Any Timber", "count": 1 }, { "category": "block", "name": "Any Block", "count": 1 }] },
+    { "id": "anvil",         "output": "anvil",         "count": 1, "minTableLevel": 1, "xp": 60, "xpSkills": ["woodcutting", "mining"], "requiresSkillUnlocked": "smithing",    "single": true, "ingredients": [{ "category": "timber", "name": "Any Timber", "count": 1 }, { "category": "block", "name": "Any Block", "count": 1 }] },
+    { "id": "alchemy_table", "output": "alchemy_table", "count": 1, "minTableLevel": 1, "xp": 60, "xpSkills": ["woodcutting", "mining"], "requiresSkillUnlocked": "alchemy",     "single": true, "ingredients": [{ "category": "timber", "name": "Any Timber", "count": 1 }, { "category": "block", "name": "Any Block", "count": 1 }] },
+    { "id": "tanning_rack",  "output": "tanning_rack",  "count": 1, "minTableLevel": 1, "xp": 60, "xpSkills": ["woodcutting", "mining"], "requiresSkillUnlocked": "leatherwork", "single": true, "ingredients": [{ "category": "timber", "name": "Any Timber", "count": 1 }, { "category": "block", "name": "Any Block", "count": 1 }] },
+    { "id": "pickaxe",       "output": "pickaxe",       "count": 1, "minTableLevel": 1, "xp": 60, "single": true, "ingredients": [{ "id": "wood_pine", "count": 2 }, { "id": "stone_rough", "count": 2 }] },
+    { "id": "hatchet",       "output": "hatchet",       "count": 1, "minTableLevel": 1, "xp": 60, "single": true, "ingredients": [{ "id": "wood_pine", "count": 2 }, { "id": "stone_rough", "count": 1 }] },
+    { "id": "fishing_rod",   "output": "fishing_rod",   "count": 1, "minTableLevel": 1, "xp": 60, "single": true, "ingredients": [{ "id": "wood_pine", "count": 2 }] },
+    { "id": "sickle",        "output": "sickle",        "count": 1, "minTableLevel": 1, "xp": 60, "requiresSkillUnlocked": "foraging", "single": true, "ingredients": [{ "id": "wood_pine", "count": 2 }, { "id": "stone_rough", "count": 1 }] }
+  ],
+  "tieredCrafting": {
+    "timber":   { "skillId": "woodcutting", "xpMultiplier": 4, "inputCount": 10 },
+    "block":    { "skillId": "mining",      "xpMultiplier": 4, "inputCount": 10 },
+    "backpack": { "xpSkills": ["woodcutting", "mining", "fishing"], "xpMultiplier": 6, "perMaterialCount": 10 },
+    "tools": {
+      "mining":      { "xpMultiplier": 4, "extraCategory": "block", "count": 2 },
+      "woodcutting": { "xpMultiplier": 4, "extraCategory": "block", "count": 2 },
+      "fishing":     { "xpMultiplier": 4, "extraCategory": "fish",  "count": 2 },
+      "foraging":    { "xpMultiplier": 4, "extraCategory": "herb",  "count": 2 }
+    }
+  },
+  "stove": {
+    "cooked_fish": { "xpMultiplier": 2, "inputCount": 1,  "exact": true },
+    "fish_dish":   { "xpMultiplier": 4, "inputCount": 10, "exact": true },
+    "cooked_meat": { "xpMultiplier": 2, "inputCount": 1,  "exact": true },
+    "meat_dish":   { "xpMultiplier": 4, "inputCount": 10, "exact": true }
+  },
+  "anvil": {
+    "bar":    { "xpMultiplier": 4, "inputCount": 2, "smithType": "bar" },
+    "helmet": { "xpMultiplier": 4, "inputCount": 2, "smithType": "armor", "single": true },
+    "legs":   { "xpMultiplier": 5, "inputCount": 3, "smithType": "armor", "single": true },
+    "body":   { "xpMultiplier": 8, "inputCount": 5, "smithType": "armor", "single": true },
+    "sword":  { "xpMultiplier": 5, "inputCount": 3, "smithType": "sword", "single": true }
+  },
+  "alchemy": {
+    "herb_bundle": { "xpMultiplier": 4, "inputCount": 10, "alchemyType": "bundle" },
+    "potion":      { "xpMultiplier": 6, "inputCount": 3,  "alchemyType": "potion" }
+  },
+  "leatherwork": {
+    "leather": { "xpMultiplier": 4, "inputCount": 10, "leatherType": "leather" },
+    "helmet":  { "xpMultiplier": 4, "inputCount": 2,  "leatherType": "armor", "single": true },
+    "legs":    { "xpMultiplier": 5, "inputCount": 3,  "leatherType": "armor", "single": true },
+    "body":    { "xpMultiplier": 8, "inputCount": 5,  "leatherType": "armor", "single": true },
+    "sling":   { "xpMultiplier": 5, "inputCount": 3,  "leatherType": "sling", "single": true }
+  }
+}

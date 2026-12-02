@@ -1,0 +1,34 @@
+{
+  "qualityColors": {
+    "1": "#adb5bd",
+    "2": "#51cf66",
+    "3": "#339af0",
+    "4": "#be4bdb",
+    "5": "#ff922b",
+    "6": "#ff4d4d",
+    "7": "#ffd43b",
+    "8": "#20c997",
+    "9": "#f06595",
+    "10": "#7df9ff"
+  },
+  "tiers": [
+    { "tier": 1,  "unlockLevel": 1,  "xp": 25,  "wood": { "id": "wood_pine",     "name": "Pine Wood",     "color": "#b07d4f" }, "stone": { "id": "stone_rough",   "name": "Rough Stone",   "color": "#6c757d" }, "fish": { "id": "fish_minnow",     "name": "Minnow",     "color": "#6c757d" }, "herb": { "id": "herb_chamomile",  "name": "Chamomile",  "color": "#d4c46a" }, "animal": { "id": "rabbit",   "name": "Rabbit",   "color": "#c8b6a6" } },
+    { "tier": 2,  "unlockLevel": 10, "xp": 35,  "wood": { "id": "wood_birch",    "name": "Birch Wood",    "color": "#e6ccb2" }, "stone": { "id": "stone_slate",   "name": "Slate Stone",   "color": "#5c677d" }, "fish": { "id": "fish_perch",      "name": "Perch",      "color": "#2d6a4f" }, "herb": { "id": "herb_mint",       "name": "Mint",       "color": "#52b788" }, "animal": { "id": "fox",      "name": "Fox",      "color": "#d97736" } },
+    { "tier": 3,  "unlockLevel": 20, "xp": 50,  "wood": { "id": "wood_oak",      "name": "Oak Wood",      "color": "#8d5b34" }, "stone": { "id": "ore_copper",    "name": "Copper Ore",    "color": "#7d8597" }, "fish": { "id": "fish_trout",      "name": "Trout",      "color": "#6c9a8b" }, "herb": { "id": "herb_lavender",   "name": "Lavender",   "color": "#748ffc" }, "animal": { "id": "deer",     "name": "Deer",     "color": "#a47148" } },
+    { "tier": 4,  "unlockLevel": 30, "xp": 70,  "wood": { "id": "wood_maple",    "name": "Maple Wood",    "color": "#b5653b" }, "stone": { "id": "ore_tin",       "name": "Tin Ore",       "color": "#6c757d" }, "fish": { "id": "fish_carp",       "name": "Carp",       "color": "#d4a373" }, "herb": { "id": "herb_sage",       "name": "Sage",       "color": "#84a98c" }, "animal": { "id": "boar",     "name": "Boar",     "color": "#6c584c" } },
+    { "tier": 5,  "unlockLevel": 40, "xp": 95,  "wood": { "id": "wood_ash",      "name": "Ash Wood",      "color": "#a59e8c" }, "stone": { "id": "ore_iron",      "name": "Iron Ore",      "color": "#596068" }, "fish": { "id": "fish_pike",       "name": "Pike",       "color": "#52796f" }, "herb": { "id": "herb_rosemary",   "name": "Rosemary",   "color": "#e67700" }, "animal": { "id": "wolf",     "name": "Wolf",     "color": "#7d8597" } },
+    { "tier": 6,  "unlockLevel": 50, "xp": 125, "wood": { "id": "wood_cedar",    "name": "Cedar Wood",    "color": "#7f4f24" }, "stone": { "id": "ore_silver",    "name": "Silver Ore",    "color": "#6c757d" }, "fish": { "id": "fish_salmon",     "name": "Salmon",     "color": "#748b97" }, "herb": { "id": "herb_valerian",   "name": "Valerian",   "color": "#c92a2a" }, "animal": { "id": "stag",     "name": "Stag",     "color": "#8d5b34" } },
+    { "tier": 7,  "unlockLevel": 60, "xp": 160, "wood": { "id": "wood_walnut",   "name": "Walnut Wood",   "color": "#5c3a21" }, "stone": { "id": "ore_gold",      "name": "Gold Ore",      "color": "#6c757d" }, "fish": { "id": "fish_catfish",    "name": "Catfish",    "color": "#5c6b73" }, "herb": { "id": "herb_sunleaf",    "name": "Sunleaf",    "color": "#fcc419" }, "animal": { "id": "elk",      "name": "Elk",      "color": "#b08968" } },
+    { "tier": 8,  "unlockLevel": 70, "xp": 200, "wood": { "id": "wood_mahogany", "name": "Mahogany Wood", "color": "#6b3e26" }, "stone": { "id": "ore_cobalt",    "name": "Cobalt Ore",    "color": "#495057" }, "fish": { "id": "fish_sturgeon",   "name": "Sturgeon",   "color": "#457b9d" }, "herb": { "id": "herb_frostbloom", "name": "Frostbloom", "color": "#20c997" }, "animal": { "id": "bear",     "name": "Bear",     "color": "#5c3a21" } },
+    { "tier": 9,  "unlockLevel": 80, "xp": 250, "wood": { "id": "wood_ironwood", "name": "Ironwood",      "color": "#4a5568" }, "stone": { "id": "ore_titanium",  "name": "Titanium Ore",  "color": "#495057" }, "fish": { "id": "fish_golden_koi", "name": "Golden Koi", "color": "#f59f00" }, "herb": { "id": "herb_bloodroot",  "name": "Bloodroot",  "color": "#e64980" }, "animal": { "id": "direwolf", "name": "Direwolf", "color": "#495057" } },
+    { "tier": 10, "unlockLevel": 90, "xp": 310, "wood": { "id": "wood_elder",    "name": "Elderwood",     "color": "#2b6cb0" }, "stone": { "id": "ore_starstone", "name": "Starstone Ore", "color": "#3b3355" }, "fish": { "id": "fish_moonfin",    "name": "Moonfin",    "color": "#4c6ef5" }, "herb": { "id": "herb_starherb",   "name": "Starherb",   "color": "#4dabf7" }, "animal": { "id": "starstag", "name": "Starstag", "color": "#4dabf7" } }
+  ],
+  "standaloneItems": {
+    "backpack_starter": { "id": "backpack_starter", "name": "Starter Backpack", "equipSlot": "bag", "bagRows": 4, "tier": 1, "stackInv": false, "stackBox": false, "color": "#8d6e63" },
+    "chest": { "id": "chest", "name": "Chest", "stackInv": false, "stackBox": true, "color": "#996842" },
+    "stove": { "id": "stove", "name": "Stove", "stackInv": false, "stackBox": true, "color": "#5c677d", "accent": "#ff922b" },
+    "anvil": { "id": "anvil", "name": "Anvil", "stackInv": false, "stackBox": true, "color": "#495057", "accent": "#adb5bd" },
+    "alchemy_table": { "id": "alchemy_table", "name": "Alchemy Table", "stackInv": false, "stackBox": true, "color": "#7c5333", "accent": "#7df9ff" },
+    "tanning_rack": { "id": "tanning_rack", "name": "Tanning Rack", "stackInv": false, "stackBox": true, "color": "#8d5b34", "accent": "#e6ccb2" }
+  }
+}

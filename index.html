@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="data:," />
+  <title>Meadow</title>
+  <style>
+    * {
+      box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(125, 249, 255, 0.32) rgba(255, 255, 255, 0.04);
+    }
+    *::-webkit-scrollbar { width: 6px; height: 6px; }
+    *::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); border-radius: 999px; }
+    *::-webkit-scrollbar-thumb { background: rgba(125, 249, 255, 0.28); border-radius: 999px; }
+    *::-webkit-scrollbar-thumb:hover { background: rgba(125, 249, 255, 0.48); }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: #141c16;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: #edf5ee; touch-action: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    /* Top HUD */
+    #hud {
+      position: fixed; top: 18px; left: 18px; right: 72px;
+      display: none; justify-content: flex-start; align-items: center;
+      pointer-events: none; z-index: 10; gap: 10px;
+    }
+    #hud.visible { display: flex; }
+    .hud-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      background: rgba(16, 24, 18, 0.76); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 999px;
+      padding: 8px 14px; font-size: 13px; letter-spacing: 0.04em;
+      display: flex; align-items: center; gap: 10px;
+      color: #edf5ee; box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+    button.pill { pointer-events: auto; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+    button.pill:hover { background: rgba(34, 50, 38, 0.9); border-color: rgba(140, 233, 154, 0.45); }
+    button.pill.active { background: rgba(45, 95, 60, 0.9); border-color: #7df9ff; color: #7df9ff; }
+    .muted { color: rgba(237, 245, 238, 0.55); font-size: 12px; }
+
+    #dockToggleBtn {
+      position: fixed; top: 18px; right: 18px; z-index: 26;
+      display: none; padding: 8px 10px;
+    }
+    #dockToggleBtn.visible { display: flex; }
+    #dockToggleBtn .tab-badge { top: -4px; right: -4px; }
+
+    /* Right Dock */
+    #rightDock {
+      position: fixed; right: 18px; bottom: 18px; top: 60px;
+      width: 254px;
+      display: none; flex-direction: column; align-items: stretch; gap: 8px;
+      z-index: 25; pointer-events: none;
+    }
+    #rightDock.visible { display: flex; }
+    #rightDock.collapsed { display: none; }
+
+    #sidePanelBox {
+      flex: 1; min-height: 0; pointer-events: auto;
+      display: flex; flex-direction: column;
+      background: rgba(16, 24, 18, 0.88); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px;
+      overflow: hidden; box-shadow: 0 14px 36px rgba(0,0,0,0.42);
+    }
+    #sidePanelBox.collapsed { flex: 0 0 auto; margin-bottom: auto; }
+    #sidePanelBox.collapsed #sidePanelBody { display: none; }
+    .side-tabs {
+      display: grid; grid-template-columns: repeat(5, 1fr) 28px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(0, 0, 0, 0.22); flex-shrink: 0;
+    }
+    .side-tab {
+      position: relative; background: none; border: none;
+      border-bottom: 2px solid transparent;
+      color: rgba(237, 245, 238, 0.55);
+      padding: 9px 4px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .side-tab svg { width: 20px; height: 20px; }
+    .side-tab:hover { background: rgba(255, 255, 255, 0.06); color: #edf5ee; }
+    .side-tab.active { background: rgba(125, 249, 255, 0.1); border-bottom-color: #7df9ff; color: #7df9ff; }
+    .side-collapse-btn {
+      background: none; border: none; border-left: 1px solid rgba(255, 255, 255, 0.08);
+      color: rgba(237, 245, 238, 0.6); cursor: pointer; font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .side-collapse-btn:hover { background: rgba(255, 255, 255, 0.06); color: #edf5ee; }
+    .tab-badge {
+      display: none; position: absolute; top: 3px; right: 5px;
+      min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px;
+      background: #f06595; color: #fff; font-size: 9.5px; font-weight: 700;
+      line-height: 15px; text-align: center; pointer-events: none;
+      box-shadow: 0 0 6px rgba(240, 101, 149, 0.75);
+    }
+    .tab-badge.visible { display: inline-block; }
+
+    #sidePanelBody {
+      flex: 1; min-height: 0; padding: 10px;
+      display: flex; flex-direction: column;
+      overflow-y: auto; overflow-x: hidden;
+    }
+
+    #rankingCorner, #skillsCorner, #equipmentCorner, #chatCorner, #optionsCorner {
+      width: 100%; display: none; flex-direction: column; gap: 8px;
+    }
+    #rankingCorner.visible, #skillsCorner.visible, #equipmentCorner.visible, #chatCorner.visible, #optionsCorner.visible {
+      display: flex;
+    }
+    #rankingCorner, #chatCorner { flex: 1; min-height: 0; }
+
+    /* Ranking */
+    .rank-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; flex-shrink: 0; }
+    .rank-tab {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      color: rgba(237,245,238,0.72); border-radius: 6px; padding: 4px 2px;
+      font-size: 10.5px; cursor: pointer; text-align: center;
+    }
+    .rank-tab:hover { background: rgba(255,255,255,0.1); }
+    .rank-tab.active { background: rgba(125, 249, 255, 0.18); border-color: #7df9ff; color: #7df9ff; font-weight: 600; }
+    .rank-summary {
+      background: rgba(125, 249, 255, 0.08); border: 1px solid rgba(125, 249, 255, 0.28);
+      border-radius: 9px; padding: 7px 9px; display: flex; flex-direction: column; gap: 3px; flex-shrink: 0;
+    }
+    .rank-summary-top, .rank-summary-sub {
+      display: flex; justify-content: space-between; align-items: center; font-size: 12px; gap: 6px;
+    }
+    .rank-summary-top span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rank-list { display: flex; flex-direction: column; gap: 5px; flex: 1; min-height: 48px; overflow-y: auto; padding-right: 2px; }
+    .rank-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 8px; padding: 6px 9px; font-size: 12px;
+    }
+    .rank-row.me { background: rgba(140, 233, 154, 0.12); border-color: rgba(140, 233, 154, 0.45); }
+    .rank-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .rank-num { color: #b2f2bb; font-weight: 600; min-width: 20px; }
+    .rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rank-right { display: flex; align-items: center; flex-shrink: 0; }
+
+    /* Skills */
+    .skill-list { display: flex; flex-direction: column; gap: 6px; }
+    .skill-row {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 9px; padding: 7px 9px; cursor: pointer;
+      display: flex; flex-direction: column; gap: 5px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .skill-row:hover { background: rgba(255,255,255,0.09); border-color: rgba(140, 233, 154, 0.45); }
+    .skill-row.total-row { background: rgba(125, 249, 255, 0.06); border-color: rgba(125, 249, 255, 0.22); cursor: default; }
+    .skill-row.total-row:hover { background: rgba(125, 249, 255, 0.06); border-color: rgba(125, 249, 255, 0.22); }
+    .skill-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+    .skill-lvl { color: #8ce99a; font-weight: 600; font-size: 11.5px; }
+    .xp-track { width: 100%; height: 4px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
+    .xp-fill { height: 100%; background: #7df9ff; border-radius: 999px; transition: width 0.2s; }
+
+    /* Equipment */
+    .equip-grid, .equip-bags-grid { display: grid; grid-template-columns: repeat(3, 52px); gap: 5px; justify-content: center; }
+    .equip-bags-grid { margin-top: 4px; }
+    .equip-slot {
+      width: 52px; height: 52px; border-radius: 8px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; position: relative; transition: border-color 0.15s, background 0.15s;
+    }
+    .equip-slot svg { width: 34px; height: 34px; }
+    .equip-slot:hover { background: rgba(255,255,255,0.09); border-color: rgba(140, 233, 154, 0.45); }
+    .equip-slot.selected { border-color: #7df9ff; background: rgba(125, 249, 255, 0.14); }
+    .equip-spacer { width: 52px; height: 52px; pointer-events: none; }
+    .equip-placeholder { font-size: 10px; color: rgba(237, 245, 238, 0.35); text-align: center; line-height: 1.1; }
+
+    /* Chat */
+    .chat-messages {
+      display: flex; flex-direction: column; gap: 4px;
+      flex: 1; min-height: 60px; overflow-y: auto; padding: 6px 8px;
+      background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 9px; font-size: 11.5px; line-height: 1.35; word-break: break-word;
+    }
+    .chat-msg { color: #edf5ee; }
+    .chat-time { color: rgba(237, 245, 238, 0.42); font-size: 10px; }
+    .chat-author { font-weight: 600; color: #8ce99a; }
+    .chat-author.me { color: #7df9ff; }
+    .chat-input-row { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
+    .chat-input {
+      flex: 1; min-width: 0;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 8px; padding: 6px 8px; color: #edf5ee; font-size: 11.5px;
+      outline: none; user-select: text; -webkit-user-select: text;
+    }
+    .chat-input:focus { border-color: #7df9ff; }
+
+    /* Options */
+    .options-list { display: flex; flex-direction: column; gap: 8px; }
+    .option-btn {
+      width: 100%; background: rgba(125, 249, 255, 0.12);
+      border: 1px solid rgba(125, 249, 255, 0.38);
+      color: #d0fbff; border-radius: 9px; padding: 9px 12px;
+      font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background 0.15s;
+    }
+    .option-btn:hover { background: rgba(125, 249, 255, 0.24); }
+
+    /* Backpack */
+    #inventoryCorner {
+      width: 100%; flex: 0 0 auto;
+      display: none; flex-direction: column; gap: 6px; pointer-events: auto;
+      background: rgba(16, 24, 18, 0.86); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px;
+      padding: 8px; box-shadow: 0 14px 36px rgba(0,0,0,0.42);
+    }
+    #inventoryCorner.visible { display: flex; }
+    #inventoryCorner.collapsed #playerInvGrid { display: none; }
+    .panel-title {
+      font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #b2f2bb;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      height: 20px; line-height: 20px; flex-shrink: 0;
+    }
+    .panel-actions { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    #selectedItemLabel {
+      font-size: 11px; line-height: 18px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      text-align: right; min-width: 0; max-width: 90px;
+    }
+    .mini-btn {
+      background: rgba(125, 249, 255, 0.16); border: 1px solid rgba(125, 249, 255, 0.45);
+      color: #d0fbff; border-radius: 6px; padding: 2px 7px; font-size: 10px;
+      cursor: pointer; text-transform: uppercase; letter-spacing: 0.05em; flex-shrink: 0;
+    }
+    .mini-btn:hover:not(:disabled) { background: rgba(125, 249, 255, 0.28); }
+    .mini-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .inv-grid {
+      display: grid; grid-template-columns: repeat(4, 52px); grid-auto-rows: 52px;
+      gap: 5px; justify-content: center; align-content: start;
+    }
+    #playerInvGrid { max-height: min(560px, 62vh); overflow-y: auto; overflow-x: hidden; padding-right: 2px; }
+    .slot {
+      width: 52px; height: 52px; border-radius: 8px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; position: relative; transition: border-color 0.15s, background 0.15s;
+    }
+    .slot svg { width: 34px; height: 34px; }
+    .slot:hover { background: rgba(255,255,255,0.09); border-color: rgba(140, 233, 154, 0.45); }
+    .slot.selected { border-color: #7df9ff; background: rgba(125, 249, 255, 0.14); }
+    .slot-count { position: absolute; bottom: 2px; right: 4px; font-size: 10.5px; font-weight: 600; color: #fff; text-shadow: 0 1px 2px #000; }
+
+    /* Prompt & Toast */
+    #interactPrompt {
+      position: fixed; bottom: 28px; left: 50%;
+      transform: translateX(-50%) translateY(8px); opacity: 0; pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s; z-index: 15;
+    }
+    #interactPrompt.visible { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+    #interactBtn {
+      background: rgba(16, 26, 20, 0.88); border: 1px solid rgba(125, 249, 255, 0.45);
+      color: #edf5ee; padding: 9px 18px; border-radius: 999px; font-size: 13px;
+      letter-spacing: 0.05em; cursor: pointer; box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+    }
+    #toast {
+      position: fixed; top: 68px; left: 50%; transform: translateX(-50%) translateY(-6px);
+      background: rgba(18, 28, 20, 0.92); border: 1px solid rgba(140, 233, 154, 0.4);
+      color: #d3f9d8; padding: 7px 16px; border-radius: 999px; font-size: 12.5px;
+      opacity: 0; pointer-events: none; transition: opacity 0.22s, transform 0.22s; z-index: 40; white-space: nowrap;
+    }
+    #toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Center Modals */
+    #modalOverlay {
+      position: fixed; inset: 0; background: rgba(8, 12, 10, 0.45);
+      display: none; align-items: center; justify-content: center; z-index: 30;
+    }
+    #modalOverlay.chest-open { z-index: 20; }
+    #modalOverlay.visible { display: flex; }
+    .modal-card {
+      background: rgba(18, 26, 20, 0.95); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 16px;
+      padding: 18px; min-width: 244px; box-shadow: 0 24px 54px rgba(0,0,0,0.5);
+      max-height: 90vh; overflow-y: auto; max-width: 94vw;
+    }
+    #craftModal, #masteryModal, #stationModal {
+      width: min(820px, 94vw); height: 90vh; max-height: 90vh;
+      flex-direction: column; overflow: hidden;
+    }
+    #skillModal {
+      width: min(640px, 94vw); height: 86vh; max-height: 86vh;
+      flex-direction: column; overflow: hidden;
+    }
+    #craftModal .modal-head, #craftModal #upgradeBox, #craftModal .modal-toolbar, #craftModal .progress-banner,
+    #stationModal .modal-head, #stationModal #stationUpgradeBox, #stationModal .modal-toolbar, #stationModal .progress-banner,
+    #masteryModal .modal-head, #masteryModal .mastery-points-bar, #masteryModal .modal-toolbar,
+    #skillModal .modal-head {
+      flex-shrink: 0;
+    }
+
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 12px; }
+    .close-btn {
+      background: none; border: none; color: rgba(255,255,255,0.6); font-size: 16px;
+      width: 28px; height: 28px; border-radius: 8px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .close-btn:hover { color: #fff; background: rgba(255,255,255,0.08); }
+    .modal-footer { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+    .modal-actions-row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+
+    .modal-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin: 14px 0 10px; flex-wrap: wrap;
+    }
+    .modal-tabs-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .modal-tab-btn {
+      height: 34px; min-width: 38px; padding: 0 12px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+      color: rgba(237,245,238,0.72); border-radius: 8px;
+      font-size: 12px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .modal-tab-btn svg { width: 17px; height: 17px; }
+    .modal-tab-btn:hover { background: rgba(255,255,255,0.1); color: #edf5ee; }
+    .modal-tab-btn.active { background: rgba(125, 249, 255, 0.16); border-color: #7df9ff; color: #7df9ff; font-weight: 600; }
+
+    .progress-banner {
+      display: flex; flex-direction: column; justify-content: center; gap: 6px;
+      height: 44px; padding: 6px 12px; margin-bottom: 12px;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+    }
+    .progress-banner.active { background: rgba(125, 249, 255, 0.08); border-color: rgba(125, 249, 255, 0.35); }
+    .progress-banner-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; gap: 8px; }
+    .progress-banner-track { width: 100%; height: 6px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
+    .progress-banner-fill { height: 100%; width: 0%; background: #7df9ff; border-radius: 999px; transition: width 0.05s linear; }
+
+    .mastery-points-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; margin-bottom: 4px; }
+    .mastery-pt-pill {
+      display: flex; align-items: center; justify-content: space-between; gap: 5px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px; padding: 7px 9px; font-size: 12px;
+    }
+    .mastery-pt-pill.active { background: rgba(125, 249, 255, 0.1); border-color: rgba(125, 249, 255, 0.4); }
+    .mastery-pt-left { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .mastery-pt-left svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .mastery-pt-label { color: rgba(237,245,238,0.78); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    #upgradeBox { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    #stationUpgradeBox { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    #craftModal #recipeList,
+    #stationModal #stationRecipeList,
+    #masteryModal #masteryList {
+      flex: 1; min-height: 0; overflow-y: auto; width: 100%;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px; align-content: start; padding-right: 4px;
+    }
+    .craft-quality-title {
+      grid-column: 1 / -1;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+      color: rgba(237,245,238,0.5); margin-top: 6px;
+    }
+    .craft-quality-title:first-child { margin-top: 0; }
+    .recipe-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 11px; padding: 10px 12px; min-height: 58px;
+    }
+    .recipe-info { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .recipe-info > svg { width: 32px; height: 32px; flex-shrink: 0; }
+    .recipe-text { min-width: 0; flex: 1; }
+    .recipe-name { font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .owned-badge { font-size: 11px; color: rgba(237,245,238,0.5); font-weight: 400; }
+    .recipe-req { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 11.5px; color: rgba(237,245,238,0.65); margin-top: 4px; }
+    .ing-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 500; }
+    .ing-chip svg { width: 15px; height: 15px; flex-shrink: 0; }
+    .status-icon { width: 34px; height: 34px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+    .req-ok { color: #8ce99a; }
+    .req-miss { color: #ffa8a8; }
+    .craft-btn {
+      height: 34px; padding: 0 14px;
+      background: #3d8b52; border: 1px solid #69bd7e; color: #fff;
+      border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .craft-btn:hover:not(:disabled) { background: #469e5d; }
+    .craft-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .take-btn {
+      height: 34px; padding: 0 14px;
+      background: rgba(125, 249, 255, 0.16); border: 1px solid rgba(125, 249, 255, 0.45);
+      color: #d0fbff; border-radius: 8px; font-size: 12px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .take-btn:hover { background: rgba(125, 249, 255, 0.28); }
+
+    /* Skill Details */
+    .skill-detail-box { width: 100%; display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+    .skill-stat-card {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+    }
+    .skill-stat-row { display: flex; justify-content: space-between; font-size: 12.5px; }
+    .xp-track-lg { width: 100%; height: 8px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
+    .unlock-list {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px; flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding-right: 4px;
+    }
+    .unlock-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 10px; border-radius: 9px; font-size: 12px;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+    }
+    .unlock-row.unlocked { border-color: rgba(140, 233, 154, 0.35); background: rgba(140, 233, 154, 0.08); }
+    .unlock-row.locked { opacity: 0.55; }
+    .unlock-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .unlock-left svg { flex-shrink: 0; }
+    .unlock-lvl { font-size: 11px; color: #b2f2bb; font-weight: 600; min-width: 38px; flex-shrink: 0; }
+
+    /* Start Screen */
+    #startScreen {
+      position: fixed; inset: 0; background: rgba(12, 18, 13, 0.72); backdrop-filter: blur(10px);
+      display: flex; align-items: center; justify-content: center; z-index: 50;
+    }
+    #startScreen.hidden { display: none; }
+    .start-card {
+      width: min(380px, 90vw); background: rgba(20, 29, 22, 0.94);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 18px;
+      padding: 28px; text-align: center; box-shadow: 0 28px 64px rgba(0,0,0,0.5);
+    }
+    .start-card h1 { font-size: 20px; letter-spacing: 0.12em; text-transform: uppercase; color: #d3f9d8; margin-bottom: 8px; }
+    .start-card p { font-size: 13px; color: rgba(237,245,238,0.62); margin-bottom: 18px; }
+    .auth-form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+    .auth-input {
+      width: 100%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 10px; padding: 10px 12px; color: #edf5ee; font-size: 13.5px;
+      outline: none; user-select: text; -webkit-user-select: text;
+    }
+    .auth-input:focus { border-color: #7df9ff; }
+    .auth-status { min-height: 18px; font-size: 12px; margin-bottom: 10px; }
+    .auth-status.error { color: #ffa8a8; }
+    .btn-stack { display: flex; flex-direction: column; gap: 10px; }
+    .primary-btn {
+      background: #409155; border: 1px solid #69bd7e; color: #fff; border-radius: 999px;
+      padding: 11px 20px; font-size: 13px; font-weight: 500; letter-spacing: 0.08em;
+      text-transform: uppercase; cursor: pointer;
+    }
+    .primary-btn:disabled, .secondary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .secondary-btn {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
+      color: #edf5ee; border-radius: 999px; padding: 10px 18px; font-size: 12.5px; cursor: pointer;
+    }
+    .controls-hint { margin-top: 16px; font-size: 11.5px; color: rgba(237,245,238,0.45); }
+
+    @media (max-width: 680px) {
+      #hud { top: 10px; left: 10px; right: 56px; align-items: flex-start; }
+      .hud-group { gap: 5px; }
+      .pill { padding: 6px 10px; font-size: 11.5px; gap: 6px; }
+      #dockToggleBtn { top: 10px; right: 10px; padding: 6px 9px; }
+      #rightDock { right: 10px; bottom: 10px; top: 48px; width: 216px; gap: 6px; }
+      #sidePanelBody { padding: 8px; }
+      #inventoryCorner { padding: 6px; border-radius: 12px; }
+      .inv-grid { grid-template-columns: repeat(4, 44px); grid-auto-rows: 44px; gap: 4px; }
+      #playerInvGrid { max-height: min(380px, 50vh); }
+      .slot { width: 44px; height: 44px; }
+      .slot svg { width: 28px; height: 28px; }
+      .equip-grid, .equip-bags-grid { grid-template-columns: repeat(3, 44px); gap: 4px; }
+      .equip-slot, .equip-spacer { width: 44px; height: 44px; }
+      .equip-slot svg { width: 28px; height: 28px; }
+      .skill-row { padding: 5px 8px; }
+      .skill-top { font-size: 11px; }
+      #interactPrompt { left: 10px; bottom: 14px; transform: translateY(8px); }
+      #interactPrompt.visible { transform: translateY(0); }
+      #interactBtn { padding: 9px 14px; font-size: 12px; }
+
+      .modal-card { padding: 14px; }
+      #upgradeBox, #craftModal #recipeList, #stationModal #stationRecipeList, #masteryModal #masteryList, #skillModal .unlock-list {
+        grid-template-columns: 1fr;
+      }
+      .mastery-points-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .mastery-pt-pill { padding: 5px 6px; gap: 4px; }
+      .mastery-pt-label { display: none; }
+      .modal-tab-btn { padding: 0 9px; min-width: 34px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="hud-group">
+      <div class="pill" id="roundTimerPill">
+        <span class="muted">Round</span>
+        <span id="timerText">60:00</span>
+      </div>
+      <button id="endRoundBtn" class="pill active" style="display:none;">End Round</button>
+      <button id="arrangeBtn" class="pill" style="display:none;">Arrange Tent (B)</button>
+    </div>
+  </div>
+
+  <button id="dockToggleBtn" class="pill" title="Toggle Side Panel">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+    <span class="tab-badge" id="dockUnreadDot"></span>
+  </button>
+
+  <div id="rightDock">
+    <div id="sidePanelBox">
+      <div class="side-tabs" id="sideTabs">
+        <button class="side-tab active" data-panel="skills" title="Skills">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </button>
+        <button class="side-tab" data-panel="equipment" title="Equipment">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </button>
+        <button class="side-tab" data-panel="ranking" title="Ranking">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        </button>
+        <button class="side-tab" data-panel="chat" title="Chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="tab-badge" id="chatUnreadDot"></span>
+        </button>
+        <button class="side-tab" data-panel="options" title="Options">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button class="side-collapse-btn" id="toggleSidePanelBtn" title="Collapse Panel">▾</button>
+      </div>
+
+      <div id="sidePanelBody">
+        <div id="skillsCorner">
+          <div class="panel-title"><span>Skills</span></div>
+          <div class="skill-list" id="skillList"></div>
+        </div>
+
+        <div id="equipmentCorner">
+          <div class="panel-title">
+            <span>Equipment</span>
+            <div class="panel-actions">
+              <span class="muted" id="equipSlotLabel"></span>
+              <button class="mini-btn" id="unequipActionBtn" style="display:none;">Unequip</button>
+            </div>
+          </div>
+          <div class="equip-grid" id="equipGrid"></div>
+          <div class="equip-bags-grid" id="equipBagsGrid"></div>
+        </div>
+
+        <div id="rankingCorner">
+          <div class="panel-title">
+            <span>Ranking</span>
+            <button class="mini-btn" id="refreshRankBtn">Refresh</button>
+          </div>
+          <div class="rank-tabs" id="rankTabs">
+            <button class="rank-tab active" data-cat="total">Total</button>
+            <button class="rank-tab" data-cat="woodcutting">Wood</button>
+            <button class="rank-tab" data-cat="mining">Mine</button>
+            <button class="rank-tab" data-cat="fishing">Fish</button>
+            <button class="rank-tab" data-cat="foraging">Forage</button>
+            <button class="rank-tab" data-cat="hunting">Hunt</button>
+            <button class="rank-tab" data-cat="cooking">Cook</button>
+            <button class="rank-tab" data-cat="smithing">Smith</button>
+            <button class="rank-tab" data-cat="alchemy">Alch</button>
+            <button class="rank-tab" data-cat="leatherwork">Leather</button>
+          </div>
+          <div class="rank-summary" id="myRankBox"></div>
+          <div class="rank-list" id="rankingList"></div>
+        </div>
+
+        <div id="chatCorner">
+          <div class="panel-title"><span>Global Chat</span></div>
+          <div class="chat-messages" id="chatMessages"></div>
+          <div class="chat-input-row">
+            <input id="chatInput" class="chat-input" type="text" maxlength="160" placeholder="Message..." />
+            <button class="mini-btn" id="chatSendBtn">Send</button>
+          </div>
+        </div>
+
+        <div id="optionsCorner">
+          <div class="panel-title"><span>Options</span></div>
+          <div class="options-list">
+            <button class="option-btn" id="saveBtn">Save Game</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="inventoryCorner">
+      <div class="panel-title">
+        <span>Backpack</span>
+        <div class="panel-actions">
+          <span class="muted" id="selectedItemLabel"></span>
+          <button class="mini-btn" id="equipActionBtn" style="display:none;">Equip</button>
+          <button class="mini-btn" id="toggleBackpackBtn" title="Collapse Backpack">−</button>
+        </div>
+      </div>
+      <div class="inv-grid" id="playerInvGrid"></div>
+    </div>
+  </div>
+
+  <div id="interactPrompt"><button id="interactBtn">Press E</button></div>
+  <div id="toast">Saved</div>
+
+  <div id="modalOverlay">
+    <div class="modal-card" id="chestModal" style="display:none;">
+      <div class="modal-head">
+        <span class="panel-title" id="containerTitle">Chest (4×4)</span>
+        <button class="close-btn" data-close="true">✕</button>
+      </div>
+      <div class="inv-grid" id="chestInvGrid"></div>
+      <div class="modal-footer">
+        <button class="craft-btn" id="depositBtn">Store Materials (E)</button>
+        <button class="take-btn" id="pickUpCrateBtn" style="display:none;">Take to Inventory</button>
+      </div>
+    </div>
+
+    <div class="modal-card" id="craftModal" style="display:none;">
+      <div class="modal-head">
+        <span class="panel-title">Crafting Table</span>
+        <button class="close-btn" data-close="true">✕</button>
+      </div>
+      <div id="upgradeBox"></div>
+      <div class="modal-toolbar">
+        <div class="modal-tabs-group" id="craftSkillTabs">
+          <button class="modal-tab-btn active" data-skill="mining" title="Mining">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6"/><path d="M4 20L17 7"/><path d="M9 4c4.5 0 8.5 4 8.5 8.5"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="fishing" title="Fishing">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.46-3.44 6-7 6-3.56 0-7.56-2.54-8.5-6Z"/><path d="M18 12v.5"/><path d="M2 9l4 3-4 3"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="woodcutting" title="Woodcutting">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M12 3l-6 8h4l-3 5h10l-3-5h4l-6-8z"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="foraging" title="Foraging">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="other" title="Stations, Chest & Bags">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M3 10l2-5h14l2 5"/><path d="M10 14h4"/></svg>
+          </button>
+        </div>
+        <div class="modal-tabs-group" id="craftFilterTabs">
+          <button class="modal-tab-btn active" data-filter="available">Available</button>
+          <button class="modal-tab-btn" data-filter="all">All</button>
+        </div>
+      </div>
+      <div class="progress-banner" id="craftProgressBox">
+        <div class="progress-banner-top">
+          <span class="muted" id="craftProgressLabel">Select an item to craft</span>
+          <div class="panel-actions">
+            <span class="muted" id="craftProgressTimer"></span>
+            <button class="mini-btn" id="craftCancelBtn" style="display:none;">Stop</button>
+          </div>
+        </div>
+        <div class="progress-banner-track"><div class="progress-banner-fill" id="craftProgressFill"></div></div>
+      </div>
+      <div id="recipeList"></div>
+    </div>
+
+    <div class="modal-card" id="stationModal" style="display:none;">
+      <div class="modal-head">
+        <span class="panel-title" id="stationTitle">Station</span>
+        <button class="close-btn" data-close="true">✕</button>
+      </div>
+      <div id="stationUpgradeBox"></div>
+      <div class="modal-toolbar">
+        <div class="modal-tabs-group" id="stationTypeTabs"></div>
+        <div class="modal-tabs-group" id="stationFilterTabs">
+          <button class="modal-tab-btn active" data-filter="available">Available</button>
+          <button class="modal-tab-btn" data-filter="all">All</button>
+        </div>
+      </div>
+      <div class="progress-banner" id="stationProgressBox">
+        <div class="progress-banner-top">
+          <span class="muted" id="stationProgressLabel">Ready</span>
+          <div class="panel-actions">
+            <span class="muted" id="stationProgressTimer"></span>
+            <button class="mini-btn" id="stationCancelBtn" style="display:none;">Stop</button>
+          </div>
+        </div>
+        <div class="progress-banner-track"><div class="progress-banner-fill" id="stationProgressFill"></div></div>
+      </div>
+      <div id="stationRecipeList"></div>
+      <div class="modal-footer">
+        <button class="take-btn" id="pickUpStationBtn">Take to Inventory</button>
+      </div>
+    </div>
+
+    <div class="modal-card" id="skillModal" style="display:none;">
+      <div class="modal-head">
+        <span class="panel-title" id="skillModalTitle">Skill</span>
+        <button class="close-btn" data-close="true">✕</button>
+      </div>
+      <div class="skill-detail-box" id="skillDetailBody"></div>
+    </div>
+
+    <div class="modal-card" id="endRoundModal" style="display:none;">
+      <div class="modal-head">
+        <span class="panel-title">End Round &amp; Prestige</span>
+        <button class="close-btn" data-close="true">✕</button>
+      </div>
+      <div class="skill-detail-box">
+        <p style="font-size:12.5px; color:rgba(237,245,238,0.82); line-height:1.45;">
+          All current round levels, items, chests, and tent/station upgrades will be reset and the game will start from the beginning.
+          You will earn <strong>1 Mastery Point</strong> per <strong>10 levels</strong> in each skill:
+        </p>
+        <div class="skill-stat-card" id="endRoundSummary"></div>
+        <div class="modal-actions-row">
+          <button class="secondary-btn" id="cancelEndRoundBtn" style="padding:7px 14px;">Cancel</button>
+          <button class="craft-btn" id="confirmEndRoundBtn">Confirm End Round</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-card" id="masteryModal" style="display:none;">
+      <div class="modal-head">
+        <span class="panel-title">Mastery</span>
+        <button class="close-btn" data-close="true">✕</button>
+      </div>
+      <div class="mastery-points-bar" id="masteryPointsBar"></div>
+      <div class="modal-toolbar">
+        <div class="modal-tabs-group" id="masteryTabs">
+          <button class="modal-tab-btn active" data-skill="mining" title="Mining">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6"/><path d="M4 20L17 7"/><path d="M9 4c4.5 0 8.5 4 8.5 8.5"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="fishing" title="Fishing">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.46-3.44 6-7 6-3.56 0-7.56-2.54-8.5-6Z"/><path d="M18 12v.5"/><path d="M2 9l4 3-4 3"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="woodcutting" title="Woodcutting">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M12 3l-6 8h4l-3 5h10l-3-5h4l-6-8z"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="foraging" title="Foraging">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="hunting" title="Hunting">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="cooking" title="Cooking">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c2 2.5 3 4.5 3 7a3 3 0 0 1-6 0c0-2.5 1-4.5 3-7Z"/><rect x="4" y="13" width="16" height="8" rx="2"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="smithing" title="Smithing">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-3z"/><path d="M8 17l-2 4h12l-2-4"/><path d="M4 10L2 7h5"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="alchemy" title="Alchemy">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 8a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-8V3"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="leatherwork" title="Leatherwork">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20L9 4h6l4 16"/><path d="M6 8h12"/><path d="M8 10h8l1 6H7z"/></svg>
+          </button>
+          <button class="modal-tab-btn" data-skill="backpack" title="Backpacks">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10z"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M8 14h8"/></svg>
+          </button>
+        </div>
+        <div class="modal-tabs-group" id="masteryFilterTabs">
+          <button class="modal-tab-btn active" data-filter="available">Available</button>
+          <button class="modal-tab-btn" data-filter="purchased">Owned</button>
+        </div>
+      </div>
+      <div id="masteryList"></div>
+    </div>
+  </div>
+
+  <div id="startScreen">
+    <div class="start-card">
+      <h1>Meadow</h1>
+      <p>Create a character or log in to save progress and compete on the ranking.</p>
+      <div class="auth-form">
+        <input id="charNameInput" class="auth-input" type="text" maxlength="16" placeholder="Character Name" autocomplete="username" />
+        <input id="charPassInput" class="auth-input" type="password" maxlength="32" placeholder="Password" autocomplete="current-password" />
+      </div>
+      <div id="authStatus" class="auth-status"></div>
+      <div class="btn-stack">
+        <button class="primary-btn" id="loginBtn">Login &amp; Play</button>
+        <button class="secondary-btn" id="createBtn">Create New Character</button>
+      </div>
+      <div class="controls-hint">Tap / click or WASD / Arrows to move · E to interact</div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
