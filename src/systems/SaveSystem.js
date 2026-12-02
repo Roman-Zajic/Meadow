@@ -25,8 +25,8 @@ function normalizeItemId(rawId) {
 
 function normalizeGrid(rawGrid, size = 16) {
   const result = new Array(size).fill(null);
-  if (!rawGrid) return result;
-  for (let i = 0; i < size && i < rawGrid.length; i++) {
+  if (!rawGrid || typeof rawGrid !== 'object') return result;
+  for (let i = 0; i < size; i++) {
     const slot = rawGrid[i];
     if (!slot || !slot.id) continue;
     const id = normalizeItemId(slot.id);
@@ -131,9 +131,14 @@ export function applySaveToState(state, data) {
   state.equipment = normalizeEquipment(data.equipment);
   const cap = Math.max(4, getInventoryCapacity(state.equipment));
 
-  if (Array.isArray(data.inventory)) {
-    const rawNormalized = normalizeGrid(data.inventory, Math.max(cap, data.inventory.length));
+  if (data.inventory && typeof data.inventory === 'object') {
+    const rawLen = Array.isArray(data.inventory)
+      ? data.inventory.length
+      : Object.keys(data.inventory).reduce((max, k) => Math.max(max, (Number(k) || 0) + 1), 0);
+    const rawNormalized = normalizeGrid(data.inventory, Math.max(cap, rawLen));
     state.inventory = resizeInventory(rawNormalized, cap);
+  } else if (data.savedAt || data.equipment) {
+    state.inventory = new Array(cap).fill(null);
   } else {
     state.inventory = resizeInventory(createDefaultInventory(), cap);
   }

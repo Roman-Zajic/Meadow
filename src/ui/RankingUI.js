@@ -1,4 +1,5 @@
 import { SKILLS } from '../data/skills.js';
+import { isSkillUnlocked } from '../systems/MasterySystem.js';
 import {
   fetchAllPlayers,
   sortPlayersByCategory,
@@ -44,8 +45,14 @@ export class RankingUI {
   }
 
   updateTabs() {
+    if (this.activeCategory !== 'total' && !isSkillUnlocked(this.state, this.activeCategory)) {
+      this.activeCategory = 'total';
+    }
     for (const btn of this.tabBtns) {
-      btn.classList.toggle('active', btn.dataset.cat === this.activeCategory);
+      const cat = btn.dataset.cat;
+      const visible = cat === 'total' || isSkillUnlocked(this.state, cat);
+      btn.style.display = visible ? '' : 'none';
+      btn.classList.toggle('active', cat === this.activeCategory);
     }
   }
 

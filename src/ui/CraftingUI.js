@@ -16,7 +16,7 @@ import {
 } from '../systems/TentLayoutSystem.js';
 
 const TENT_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#efe2c8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20L12 4l9 16H3z"/><path d="M12 4v16"/></svg>`;
-const TABLE_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#a47148" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="4" rx="1"/><line x1="6" y1="10" x2="6" y2="20"/><line x1="18" y1="10" x2="18" y2="20"/></svg>`;
+const TABLE_ICON_SVG = `<svg viewBox="0 0 24 24"><rect x="4" y="11" width="3" height="9" rx="0.8" fill="#73492b"/><rect x="17" y="11" width="3" height="9" rx="0.8" fill="#73492b"/><line x1="7" y1="16" x2="17" y2="16" stroke="#a47148" stroke-width="1.5"/><rect x="2.5" y="7" width="19" height="4.5" rx="1.2" fill="#b88354" stroke="#73492b" stroke-width="1.2"/><rect x="5" y="4.5" width="5.5" height="2.5" rx="0.6" fill="#f3ebd8" stroke="#339af0" stroke-width="0.8"/><rect x="14" y="4.2" width="4.5" height="2.8" rx="0.7" fill="#adb5bd"/></svg>`;
 const CHECK_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
 export class CraftingUI {
@@ -64,7 +64,15 @@ export class CraftingUI {
   }
 
   updateSkillTabs() {
-    for (const btn of this.skillTabs) btn.classList.toggle('active', btn.dataset.skill === this.activeSkillTab);
+    if (this.activeSkillTab === 'foraging' && !isSkillUnlocked(this.state, 'foraging')) {
+      this.activeSkillTab = 'mining';
+    }
+    for (const btn of this.skillTabs) {
+      const skill = btn.dataset.skill;
+      const visible = skill !== 'foraging' || isSkillUnlocked(this.state, 'foraging');
+      btn.style.display = visible ? '' : 'none';
+      btn.classList.toggle('active', skill === this.activeSkillTab);
+    }
   }
 
   open() {

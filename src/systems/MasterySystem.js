@@ -23,6 +23,10 @@ export function getStartStationCost(tier) {
   return Math.pow(MASTERY_DATA.stationCostBase, tier - 1);
 }
 
+export function getStartCraftingTableCost(tier) {
+  return Math.pow(MASTERY_DATA.toolCostBase, tier - 1);
+}
+
 export function createInitialMastery() {
   const points = {};
   const earned = {};
@@ -44,7 +48,8 @@ export function createInitialMastery() {
     permLevels,
     bonusChances,
     startTools,
-    startBagTier: 0
+    startBagTier: 0,
+    startCraftingTableTier: 1
   };
 
   for (const cfg of Object.values(MASTERY_DATA.skillUnlocks)) {
@@ -72,6 +77,7 @@ export function normalizeMastery(raw) {
     base.startTools[k] = Math.max(1, Math.min(10, Number(raw.startTools?.[k]) || 1));
   }
   base.startBagTier = Math.max(0, Math.min(10, Number(raw.startBagTier) || 0));
+  base.startCraftingTableTier = Math.max(1, Math.min(10, Number(raw.startCraftingTableTier) || 1));
 
   for (const [skillId, cfg] of Object.entries(MASTERY_DATA.skillUnlocks)) {
     const stationCfg = MASTERY_DATA.stations[skillId];
@@ -280,6 +286,24 @@ export function buyStartBag(state) {
   return { ok: true, tier: nextTier };
 }
 
+export function buyStartCraftingTable(state) {
+  if (!state.mastery) state.mastery = createInitialMastery();
+  const current = state.mastery.startCraftingTableTier || 1;
+  if (current >= 10) return { ok: false, reason: 'max' };
+
+  const nextTier = current + 1;
+  const cost = getStartCraftingTableCost(nextTier);
+  if ((state.mastery.points.woodcutting ?? 0) < cost || (state.mastery.points.mining ?? 0) < cost) {
+    return { ok: false, reason: 'points' };
+  }
+
+  state.mastery.points.woodcutting -= cost;
+  state.mastery.points.mining -= cost;
+  state.mastery.startCraftingTableTier = nextTier;
+  state.craftingTableLevel = Math.max(state.craftingTableLevel || 1, nextTier);
+  return { ok: true, tier: nextTier };
+}
+
 export function buyStartStation(state, skillId) {
   if (!state.mastery) state.mastery = createInitialMastery();
   const cfg = MASTERY_DATA.stations[skillId];
@@ -307,6 +331,8 @@ export function buyStartStation(state, skillId) {
 
 export function applyStartingMasteryGear(state) {
   const m = state.mastery || createInitialMastery();
+  state.craftingTableLevel = Math.max(1, m.startCraftingTableTier || 1);
+
   state.inventory[0] = { id: TOOLS_BY_SKILL.mining[(m.startTools.mining || 1) - 1].id, count: 1 };
   state.inventory[1] = { id: TOOLS_BY_SKILL.woodcutting[(m.startTools.woodcutting || 1) - 1].id, count: 1 };
   state.inventory[2] = { id: TOOLS_BY_SKILL.fishing[(m.startTools.fishing || 1) - 1].id, count: 1 };

@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { QUALITY_COLORS } from '../data/items.js';
 import { getTentDoorTile } from '../systems/TentLayoutSystem.js';
 import { drawGhostPlayer, drawMoveTarget } from './PlayerRenderer.js';
 
@@ -121,9 +122,9 @@ function drawInteriorGlow(ctx, x, y, rx, ry, time) {
 function drawFurniture(ctx, obj, isHighlighted, state, camera, viewW, viewH, time) {
   if (obj.type === 'bed') drawBed(ctx, obj, isHighlighted, camera, viewW, viewH, time);
   else if (obj.type === 'chest') drawChest(ctx, obj, isHighlighted, camera, viewW, viewH, time);
-  else if (obj.type === 'craft') drawCraftingTable(ctx, obj, isHighlighted, (state.craftingTableLevel || 1) >= 2, camera, viewW, viewH, time);
+  else if (obj.type === 'craft') drawCraftingTable(ctx, obj, isHighlighted, state.craftingTableLevel || 1, camera, viewW, viewH, time);
   else if (obj.type === 'stove') drawStove(ctx, obj, isHighlighted, (state.stoveLevel || 1) >= 2, camera, viewW, viewH, time);
-  else if (obj.type === 'anvil') drawAnvil(ctx, obj, isHighlighted, (state.anvilLevel || 1) >= 2, camera, viewW, viewH, time);
+  else if (obj.type === 'anvil') drawAnvil(ctx, obj, isHighlighted, state.anvilLevel || 1, camera, viewW, viewH, time);
   else if (obj.type === 'alchemy_table') drawAlchemyTable(ctx, obj, isHighlighted, (state.alchemyTableLevel || 1) >= 2, camera, viewW, viewH, time);
   else if (obj.type === 'tanning_rack') drawTanningRack(ctx, obj, isHighlighted, (state.tanningRackLevel || 1) >= 2, camera, viewW, viewH, time);
 }
@@ -174,26 +175,57 @@ function drawChest(ctx, obj, isHighlighted, camera, viewW, viewH, time) {
   ctx.fillRect(tl.x + w * 0.5 - 3, tl.y - 5, 6, 6);
 }
 
-function drawCraftingTable(ctx, obj, isHighlighted, isUpgraded, camera, viewW, viewH, time) {
-  const tl = camera.worldToScreen(obj.x + 0.12, obj.y + 0.15, 0, viewW, viewH);
-  const br = camera.worldToScreen(obj.x + 0.88, obj.y + 0.85, 0, viewW, viewH);
+function drawCraftingTable(ctx, obj, isHighlighted, level, camera, viewW, viewH, time) {
+  const tl = camera.worldToScreen(obj.x + 0.1, obj.y + 0.2, 0, viewW, viewH);
+  const br = camera.worldToScreen(obj.x + 0.9, obj.y + 0.86, 0, viewW, viewH);
   const w = br.x - tl.x;
   const h = br.y - tl.y;
+  const cx = tl.x + w * 0.5;
+  const isUpgraded = level >= 2;
+  const accent = QUALITY_COLORS[level] || QUALITY_COLORS[1];
 
-  if (isHighlighted) drawInteriorGlow(ctx, tl.x + w * 0.5, tl.y + h * 0.5, w * 0.78, h * 0.82, time);
+  if (isHighlighted) drawInteriorGlow(ctx, cx, tl.y + h * 0.45, w * 0.72, h * 0.85, time);
 
-  ctx.fillStyle = 'rgba(0,0,0,0.32)';
-  ctx.fillRect(tl.x + 2, tl.y + 4, w, h + 2);
-  ctx.fillStyle = '#5a3b24';
-  ctx.fillRect(tl.x + 3, tl.y - 4, 6, h + 4);
-  ctx.fillRect(br.x - 9, tl.y - 4, 6, h + 4);
-  ctx.fillStyle = isUpgraded ? '#8d99ae' : '#a47148';
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
   ctx.beginPath();
-  ctx.roundRect(tl.x, tl.y - 14, w, h + 2, 3);
+  ctx.ellipse(cx + 1, br.y + 2, w * 0.5, h * 0.34, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = isUpgraded ? '#2b2d42' : '#582f0e';
+
+  // Legs + crossbar
+  ctx.fillStyle = isUpgraded ? '#3b424c' : '#583721';
+  ctx.fillRect(tl.x + 3, tl.y - 2, 5, h + 2);
+  ctx.fillRect(br.x - 8, tl.y - 2, 5, h + 2);
+  ctx.fillRect(tl.x + 6, br.y - 6, w - 12, 3.5);
+
+  // Tabletop front edge
+  ctx.fillStyle = isUpgraded ? '#495057' : '#6e4526';
+  ctx.beginPath();
+  ctx.roundRect(tl.x, tl.y - 5, w, h, 3);
+  ctx.fill();
+
+  // Tabletop
+  ctx.fillStyle = isUpgraded ? '#8d99ae' : '#b88354';
+  ctx.strokeStyle = isUpgraded ? accent : '#4a2c18';
   ctx.lineWidth = 1.4;
-  ctx.strokeRect(tl.x + 5, tl.y - 10, w - 10, h - 6);
+  ctx.beginPath();
+  ctx.roundRect(tl.x, tl.y - 15, w, h, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  // Simple blueprint sheet
+  ctx.fillStyle = '#f8f4e6';
+  ctx.beginPath();
+  ctx.roundRect(tl.x + 5, tl.y - 12, 13, 10, 1.5);
+  ctx.fill();
+  ctx.strokeStyle = '#339af0';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(tl.x + 7, tl.y - 9);
+  ctx.lineTo(tl.x + 15, tl.y - 9);
+  ctx.moveTo(tl.x + 7, tl.y - 6);
+  ctx.lineTo(tl.x + 13, tl.y - 6);
+  ctx.stroke();
 }
 
 function drawStove(ctx, obj, isHighlighted, isUpgraded, camera, viewW, viewH, time) {
@@ -229,39 +261,64 @@ function drawStove(ctx, obj, isHighlighted, isUpgraded, camera, viewW, viewH, ti
   ctx.fill();
 }
 
-function drawAnvil(ctx, obj, isHighlighted, isUpgraded, camera, viewW, viewH, time) {
-  const tl = camera.worldToScreen(obj.x + 0.14, obj.y + 0.18, 0, viewW, viewH);
-  const br = camera.worldToScreen(obj.x + 0.86, obj.y + 0.86, 0, viewW, viewH);
+function drawAnvil(ctx, obj, isHighlighted, level, camera, viewW, viewH, time) {
+  const tl = camera.worldToScreen(obj.x + 0.12, obj.y + 0.22, 0, viewW, viewH);
+  const br = camera.worldToScreen(obj.x + 0.88, obj.y + 0.86, 0, viewW, viewH);
   const w = br.x - tl.x;
   const h = br.y - tl.y;
+  const cx = tl.x + w * 0.5;
+  const isUpgraded = level >= 2;
+  const accent = QUALITY_COLORS[level] || QUALITY_COLORS[1];
 
-  if (isHighlighted) drawInteriorGlow(ctx, tl.x + w * 0.5, tl.y + h * 0.5, w * 0.78, h * 0.82, time);
+  if (isHighlighted) drawInteriorGlow(ctx, cx, tl.y + h * 0.45, w * 0.72, h * 0.85, time);
 
-  ctx.fillStyle = 'rgba(0,0,0,0.34)';
-  ctx.fillRect(tl.x + 2, tl.y + 4, w, h + 2);
-  ctx.fillStyle = '#5c402c';
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.36)';
   ctx.beginPath();
-  ctx.roundRect(tl.x + 4, tl.y, w - 8, h + 2, 3);
+  ctx.ellipse(cx + 1, br.y + 2, w * 0.46, h * 0.34, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = isUpgraded ? '#495057' : '#343a40';
-  ctx.fillRect(tl.x + w * 0.28, tl.y - 8, w * 0.44, 10);
-  ctx.fillStyle = isUpgraded ? '#adb5bd' : '#6c757d';
+
+  // Wooden stump
+  ctx.fillStyle = '#5a3b24';
   ctx.beginPath();
-  ctx.moveTo(tl.x - 2, tl.y - 12);
-  ctx.lineTo(tl.x + w + 2, tl.y - 12);
-  ctx.lineTo(tl.x + w - 4, tl.y - 6);
-  ctx.lineTo(tl.x + 6, tl.y - 6);
+  ctx.roundRect(tl.x + 5, tl.y - 2, w - 10, h + 2, 4);
+  ctx.fill();
+  ctx.fillStyle = '#8c5e3c';
+  ctx.beginPath();
+  ctx.ellipse(cx, tl.y - 1, (w - 10) * 0.5, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Anvil base + waist
+  ctx.fillStyle = '#2b303a';
+  ctx.beginPath();
+  ctx.moveTo(tl.x + 7, tl.y + 1);
+  ctx.lineTo(br.x - 7, tl.y + 1);
+  ctx.lineTo(cx + 5, tl.y - 4);
+  ctx.lineTo(cx + 5, tl.y - 12);
+  ctx.lineTo(cx - 5, tl.y - 12);
+  ctx.lineTo(cx - 5, tl.y - 4);
   ctx.closePath();
   ctx.fill();
 
-  if (isUpgraded) {
-    ctx.strokeStyle = 'rgba(125, 249, 255, 0.45)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(tl.x + 2, tl.y - 11);
-    ctx.lineTo(tl.x + w - 2, tl.y - 11);
-    ctx.stroke();
-  }
+  // Anvil body + horn
+  ctx.fillStyle = isUpgraded ? '#6c757d' : '#495057';
+  ctx.strokeStyle = isUpgraded ? accent : '#1b2028';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(tl.x - 4, tl.y - 19);
+  ctx.lineTo(br.x + 1, tl.y - 19);
+  ctx.lineTo(br.x, tl.y - 12);
+  ctx.lineTo(cx - 5, tl.y - 12);
+  ctx.quadraticCurveTo(tl.x + 2, tl.y - 13.5, tl.x - 4, tl.y - 19);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Top face highlight
+  ctx.fillStyle = isUpgraded ? '#dee2e6' : '#adb5bd';
+  ctx.beginPath();
+  ctx.roundRect(tl.x + 5, tl.y - 21.5, w - 4, 4, 1.5);
+  ctx.fill();
 }
 
 function drawAlchemyTable(ctx, obj, isHighlighted, isUpgraded, camera, viewW, viewH, time) {
